@@ -602,7 +602,7 @@ def chapter_7(t: Thesis):
         "On the raw split a word-count-only classifier achieves 94.7 per "
         "cent, so the benchmark as distributed can be solved without reading "
         "the answer's content. This project evaluates on a length-matched "
-        "split, where length alone classifies 50.3 per cent of rows, and "
+        "split, where length alone classifies 49.7 per cent of rows, and "
         "reports the lower score that results: "
         + H["hal_auc"] + " rather than the 0.968 that the raw split "
         "would have produced.",
@@ -747,7 +747,7 @@ def chapter_7(t: Thesis):
         "clears three of LLM-Check's five published probes and ties the "
         "other two, and on HaluEval it attains a detection ROC-AUC of "
         + H["hal_auc"] + " on a length-matched split where length alone "
-        "classifies 50.3 per cent of rows.",
+        "classifies 49.7 per cent of rows.",
     )
     t.para(
         "The remaining published comparisons are losses to methods that read "

@@ -546,11 +546,13 @@ def chapter_5(t: Thesis):
         "perfectly.",
     )
     t.para(
-        "This project measured the effect directly. A single feature "
-        "consisting of the response's word count achieves an AUC of 0.7757 on "
-        "the question-answering task, 0.7147 on data-to-text and 0.8082 on "
-        "summarisation \u2014 that is, on the raw split, word count alone "
-        "classifies 94.7 per cent of the rows correctly.",
+        "This project measured the effect directly. On the raw split, word "
+        "count alone classifies 94.7 per cent of the rows correctly, with "
+        "an AUC of 0.9813. The same measurement on RAGTruth, which has "
+        "three task types rather than one, gives a word-count AUC of 0.7025 "
+        "on question answering, 0.4818 on data-to-text and 0.5147 on "
+        "summarisation, so the confound is a property of the "
+        "question-answering split rather than of one benchmark.",
     )
     t.table(
         "The length confound on the HaluEval QA split, and the effect of "
@@ -558,7 +560,7 @@ def chapter_5(t: Thesis):
         ["Configuration", "Word-count-only accuracy", "Detection ROC-AUC"],
         [
             ["Raw HaluEval QA split", "94.7%", "Not reported (confounded)"],
-            ["Length-matched HaluEval QA split", "50.3%", "Reported in Chapter 6"],
+            ["Length-matched HaluEval QA split", "49.7%", "Reported in Chapter 6"],
         ],
         widths=[2.4, 1.85, 2.0],
         font_size=11,
