@@ -313,6 +313,21 @@ def _detector_fingerprint() -> str:
     return hashlib.sha1("|".join(parts).encode("utf-8")).hexdigest()[:16]
 
 
+def _resume_key(query: str, label, answer: str) -> tuple:
+    """Return the identity of an evaluation row for checkpoint reuse.
+
+    A row is identified by its query, its label *and* the answer the score
+    was computed from. The answer is not optional: two splits of the same
+    dataset can share every query and every label and differ only in the
+    answer — the raw and length-matched HaluEval splits do exactly that, and
+    the raw split's faithful answer is a short span where the matched
+    split's is a full sentence. Keying on query and label alone let a
+    checkpoint from one split be reused row-for-row for the other, so the
+    second split silently reported the first split's scores.
+    """
+    return (query or "", label, answer or "")
+
+
 def _write_checkpoint(out_path: Path, slug: str, per_query: list[dict]) -> None:
     """Persist per-row results so a crash never costs the whole run.
 
@@ -620,7 +635,7 @@ def main() -> None:
         # current code produces. A checkpoint written by an older version
         # would otherwise be mixed in silently and produce a metrics file
         # whose rows are not comparable.
-        required = ("detector_score", "label", "claim_recall", "claim_f1")
+        required = ("detector_score", "label", "claim_recall", "claim_f1", "answer")
         usable = [
             rec for rec in checkpoint
             if all(k in rec for k in required)
@@ -657,11 +672,15 @@ def main() -> None:
             usable = []
         by_key: dict[tuple, dict] = {}
         for rec in usable:
-            key = (rec.get("query", ""), rec.get("label"))
+            key = _resume_key(rec.get("query", ""), rec.get("label"), rec.get("answer", ""))
             by_key.setdefault(key, rec)
         for idx, r in enumerate(rows):
             gt_pre = int(r["label"]) if r.get("label") in {0, 1, "0", "1"} else None
-            key = (r.get("query") or r.get("question") or "", gt_pre)
+            key = _resume_key(
+                r.get("query") or r.get("question") or "",
+                gt_pre,
+                r.get("answer") or "",
+            )
             rec = by_key.get(key)
             if rec is None:
                 break
@@ -828,6 +847,12 @@ def main() -> None:
         per_query.append({
             "query": r.get("query") or r.get("question") or "",
             "label": gt,
+            # The answer the score was computed from. Two splits of the same
+            # dataset can share every query and label and differ only in the
+            # answer (the raw and length-matched HaluEval splits do exactly
+            # that), so the answer is part of a row's identity: without it a
+            # checkpoint row could be reused for a different answer.
+            "answer": r.get("answer") or "",
             "detector_score": score,
             "confidence": float(d.get("confidence", 0.5)),
             "decision": d["decision"],

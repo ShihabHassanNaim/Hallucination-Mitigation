@@ -32,6 +32,10 @@ def _rows(n_queries: int = 30, perfect: bool = True) -> list[dict]:
             rows.append({
                 "query": q,
                 "label": label,
+                # The answer the score was computed from. A row's identity
+                # includes it, so a checkpoint row can never be reused for a
+                # different answer to the same question.
+                "answer": f"answer-for-{q}-label-{label}",
                 "detector_score": score,
                 "confidence": 0.5 + (0.3 if label == 0 else -0.3),
                 "decision": "ABSTAIN" if label == 1 else "PASS",
@@ -496,7 +500,7 @@ def test_resume_skips_rows_the_checkpoint_already_has(tmp_path, monkeypatch):
     ef._write_checkpoint(out, "halueval", done)
 
     dataset_rows = [
-        {"query": r["query"], "label": r["label"], "answer": "x"}
+        {"query": r["query"], "label": r["label"], "answer": r["answer"]}
         for r in _rows(3)
     ]
     monkeypatch.setattr(ef, "_resolve_dataset_rows", lambda args: (dataset_rows, "halueval"))
@@ -545,7 +549,7 @@ def test_resume_discards_rows_scored_by_a_different_detector(tmp_path, monkeypat
     out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
     dataset_rows = [
-        {"query": r["query"], "label": r["label"], "answer": "x"}
+        {"query": r["query"], "label": r["label"], "answer": r["answer"]}
         for r in _rows(3)
     ]
     monkeypatch.setattr(ef, "_resolve_dataset_rows", lambda args: (dataset_rows, "halueval"))
@@ -586,7 +590,7 @@ def test_resume_discards_a_checkpoint_with_no_fingerprint(tmp_path, monkeypatch)
     out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
     dataset_rows = [
-        {"query": r["query"], "label": r["label"], "answer": "x"}
+        {"query": r["query"], "label": r["label"], "answer": r["answer"]}
         for r in _rows(3)
     ]
     monkeypatch.setattr(ef, "_resolve_dataset_rows", lambda args: (dataset_rows, "halueval"))
@@ -610,5 +614,64 @@ def test_resume_discards_a_checkpoint_with_no_fingerprint(tmp_path, monkeypatch)
         f"the stale checkpoint must not be reused, got {evaluated}"
     )
     assert "no detector fingerprint" in stderr.getvalue()
+
+
+def test_resume_does_not_reuse_a_row_for_a_different_answer(tmp_path, monkeypatch):
+    """A checkpoint row must not be reused for a different answer.
+
+    The raw and length-matched HaluEval splits share every query and every
+    label and differ only in the answer: the raw split's faithful answer is
+    a short span where the matched split's is a full sentence. Keying a
+    checkpoint on query and label alone let the raw split reuse the matched
+    split's scores row for row, so the raw split reported the matched
+    split's ROC-AUC verbatim instead of its own measurement.
+    """
+    from scripts import evaluate_full as ef
+
+    out = tmp_path / "metrics.json"
+    # A checkpoint from the length-matched split: short faithful answers.
+    matched = _rows(2)
+    for rec in matched:
+        if rec["label"] == 0:
+            rec["answer"] = "short span"
+        else:
+            rec["answer"] = "a full hallucinated sentence"
+    ef._write_checkpoint(out, "halueval", matched)
+
+    # The raw split: same queries, same labels, different answers.
+    raw_rows = []
+    for rec in _rows(2):
+        raw_rows.append({
+            "query": rec["query"],
+            "label": rec["label"],
+            "answer": "a longer faithful answer with more words",
+        })
+
+    monkeypatch.setattr(ef, "_resolve_dataset_rows", lambda args: (raw_rows, "halueval"))
+
+    evaluated: list[str] = []
+    monkeypatch.setattr(ef, "Pipeline", lambda *a, **k: _FakePipe(evaluated))
+    monkeypatch.setattr(
+        sys, "argv",
+        ["evaluate_full", "--data", "unused", "--out", str(out), "--resume"],
+    )
+
+    with pytest.raises(_StopRun):
+        ef.main()
+
+    # Every row of the raw split must be evaluated on its own merits: none of
+    # them may be answered from the matched split's checkpoint.
+    assert evaluated == ["question-0"], (
+        f"a row was reused across splits despite the differing answer, got {evaluated}"
+    )
+
+
+def test_the_resume_key_distinguishes_two_answers_to_the_same_question():
+    """The resume key must separate two answers to one question."""
+    from scripts.evaluate_full import _resume_key
+
+    assert _resume_key("q", 0, "short span") != _resume_key("q", 0, "a full sentence")
+    assert _resume_key("q", 0, "same") == _resume_key("q", 0, "same")
+    assert _resume_key("q", 0, "a") != _resume_key("q", 1, "a")
 
 
