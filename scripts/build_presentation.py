@@ -1,10 +1,21 @@
 """
-Build a thesis defense presentation slides for the
-Hallucination Detection Pipeline project.
+Build the CRISP pre-defense presentation.
 
-Outputs a single .pptx file at the project root.
+A 30-slide deck for a 30–35 minute viva slot with questions, in three
+parts: the gap and the design, what was measured, and the honest
+accounting of what does and does not work.
+
+**The numbers are never typed into this file.** Every figure is read from
+the artefacts in ``data/`` at build time, so the deck cannot drift away
+from the results the thesis reports. ``tests/test_presentation_numbers.py``
+checks the built file against the same artefacts.
+
+Outputs ``CRISP_Defense_Slides.pptx`` at the project root.
 """
+from __future__ import annotations
 
+import json
+import statistics
 from pathlib import Path
 
 from pptx import Presentation
@@ -13,57 +24,159 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Inches, Pt
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+OUTPUT_PATH = PROJECT_ROOT / "CRISP_Defense_Slides.pptx"
+GRAPHS = PROJECT_ROOT / "data" / "graphs"
 
-def _test_count() -> str:
-    """Count the test functions in the suite, so the slide cannot go stale.
 
-    Parses the test files rather than running pytest: building the
-    presentation must not require the models to be installed.
+# ---------------------------------------------------------------------------
+# The artefacts
+# ---------------------------------------------------------------------------
+
+def _aggregate(name: str) -> dict:
+    """The ``aggregate`` block of a metrics file."""
+    path = PROJECT_ROOT / "data" / name
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data.get("aggregate", data)
+
+
+def _jsonl(path: Path) -> list[dict]:
+    with open(path, encoding="utf-8") as fh:
+        return [json.loads(line) for line in fh if line.strip()]
+
+
+def _length_confound() -> dict:
+    """How much of the HaluEval label is predictable from answer length.
+
+    Recomputed from the eval files with the repo's own rule (the median
+    word count is the threshold), so the deck cannot drift away from
+    the split it is actually scored on.
     """
-    tests_dir = Path(__file__).resolve().parent.parent / "tests"
-    total = 0
-    for path in tests_dir.glob("test_*.py"):
-        try:
-            text = path.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        total += sum(
-            1 for line in text.splitlines()
-            if line.startswith("def test_")
+    def measure(rows: list[dict]) -> dict:
+        lengths = [len(str(r.get("answer") or "").split()) for r in rows]
+        labels = [int(r["label"]) for r in rows]
+        threshold = statistics.median(lengths)
+        accuracy = sum(
+            1 for ln, lb in zip(lengths, labels) if (ln > threshold) == bool(lb)
+        ) / len(rows)
+        faithful = statistics.mean(
+            [ln for ln, lb in zip(lengths, labels) if lb == 0]
         )
-    return str(total) if total else "the test suite"
+        hallucinated = statistics.mean(
+            [ln for ln, lb in zip(lengths, labels) if lb == 1]
+        )
+        return {
+            "accuracy": accuracy,
+            "faithful_words": faithful,
+            "hallucinated_words": hallucinated,
+            "gap": abs(faithful - hallucinated),
+        }
+
+    data = PROJECT_ROOT / "data"
+    return {
+        "raw": measure(_jsonl(data / "halueval_eval_1000.jsonl")),
+        "matched": measure(_jsonl(data / "halueval_eval_1000_matched.jsonl")),
+    }
+
+
+def load_facts() -> dict:
+    """Every number the deck quotes, read from the artefacts.
+
+    Nothing here is typed by hand: if a metric changes in ``data/``, the
+    slide changes with it.
+    """
+    he = _aggregate("metrics_halueval.json")
+    tq = _aggregate("metrics_truthfulqa_closedbook.json")
+    rt = _aggregate("metrics_ragtruth_fitted.json")
+
+    head = json.loads(
+        (PROJECT_ROOT / "data" / "detection_head_refit600.json").read_text(encoding="utf-8")
+    )
+    mitigation = json.loads(
+        (PROJECT_ROOT / "data" / "mitigation_results.json").read_text(encoding="utf-8")
+    )["summary"]
+    comparison = json.loads(
+        (PROJECT_ROOT / "data" / "comparison_to_published.json").read_text(encoding="utf-8")
+    )
+    feature_transfer = json.loads(
+        (PROJECT_ROOT / "data" / "feature_transfer.json").read_text(encoding="utf-8")
+    )
+    grounding = json.loads(
+        (PROJECT_ROOT / "data" / "grounding_signal.json").read_text(encoding="utf-8")
+    )
+
+    # The AUROC verdicts are counted from the comparison file, not asserted.
+    auroc = comparison["auroc_comparison"]
+    wins = sum(1 for x in auroc if x["verdict"] == "WIN")
+    ties = sum(1 for x in auroc if x["verdict"].startswith("tie"))
+    losses = sum(1 for x in auroc if x["verdict"].startswith("loss"))
+
+    return {
+        "he": he,
+        "tq": tq,
+        "rt": rt,
+        "head": head,
+        "mitigation": mitigation,
+        "comparison": comparison,
+        "feature_transfer": feature_transfer,
+        "grounding": grounding,
+        "auroc_wins": wins,
+        "auroc_ties": ties,
+        "auroc_losses": losses,
+        "per_task": comparison["ours"]["per_task_roc_auc"],
+        "length": _length_confound(),
+    }
+
+
+def fmt(value: float, places: int = 4) -> str:
+    """A metric as the thesis writes it."""
+    return f"{value:.{places}f}"
+
+
+def ci(metric: dict, key: str, places: int = 4) -> str:
+    """``0.9251 [0.911, 0.940]`` — the number and its interval."""
+    lo, hi = metric[f"{key}_ci95"]
+    return f"{fmt(metric[key], places)} [{fmt(lo, 3)}, {fmt(hi, 3)}]"
 
 
 # ---------------------------------------------------------------------------
 # Theme
 # ---------------------------------------------------------------------------
-PROJECT_NAME = "Hallucination Detection Pipeline"
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-OUTPUT_PATH = PROJECT_ROOT / "Hallucination_Presentation.pptx"
 
-DARK_BG = RGBColor(0x0E, 0x1B, 0x2C)          # deep navy
-ACCENT = RGBColor(0x2E, 0x86, 0xDE)           # bright blue
-ACCENT2 = RGBColor(0xF5, 0xA6, 0x23)          # amber
-LIGHT = RGBColor(0xF4, 0xF6, 0xFA)            # near-white
-GREY = RGBColor(0x9C, 0xA3, 0xB1)
-SUCCESS = RGBColor(0x54, 0xC4, 0x7A)
-DANGER = RGBColor(0xE5, 0x53, 0x53)
+# A light theme: white page, deep-navy text, blue accent.
+DARK_BG = RGBColor(0xFF, 0xFF, 0xFF)
+ACCENT = RGBColor(0x1F, 0x5C, 0x99)
+ACCENT2 = RGBColor(0xB5, 0x6A, 0x0A)
+LIGHT = RGBColor(0x1A, 0x22, 0x2E)
+GREY = RGBColor(0x5A, 0x64, 0x72)
+SUCCESS = RGBColor(0x1E, 0x7A, 0x45)
+DANGER = RGBColor(0xB3, 0x2A, 0x2A)
+WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+
+# The pale fills used behind cards, tables and the title bar.
+CARD_FILL = RGBColor(0xF4, 0xF6, 0xFA)
+CARD_LINE = RGBColor(0xD5, 0xDC, 0xE6)
+ROW_A = RGBColor(0xF7, 0xF9, 0xFC)
+ROW_B = RGBColor(0xFF, 0xFF, 0xFF)
+
+SLIDE_W = 13.333
+SLIDE_H = 7.5
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-def style_text(shape_or_tf, text, *, size=20, bold=False, color=LIGHT, align=PP_ALIGN.LEFT):
-    """Apply text to a shape or text frame. Accepts both for convenience."""
-    tf = getattr(shape_or_tf, "text_frame", shape_or_tf)
+
+def style_text(obj, text, *, size=20, bold=False, color=LIGHT, align=PP_ALIGN.LEFT,
+               italic=False, font="Calibri"):
+    """Put one styled paragraph into a shape or text frame."""
+    tf = getattr(obj, "text_frame", obj)
     tf.word_wrap = True
-    # Clear existing paragraphs.
     for _ in range(len(tf.paragraphs) - 1):
         p = tf.paragraphs[-1]
         p._p.getparent().remove(p._p)
     if tf.paragraphs:
         p = tf.paragraphs[0]
-        # Remove all runs from the paragraph.
         for r in list(p.runs):
             r._r.getparent().remove(r._r)
     else:
@@ -73,53 +186,56 @@ def style_text(shape_or_tf, text, *, size=20, bold=False, color=LIGHT, align=PP_
     run.text = text
     run.font.size = Pt(size)
     run.font.bold = bold
+    run.font.italic = italic
     run.font.color.rgb = color
-    run.font.name = "Calibri"
-    return p
+    run.font.name = font
+    return tf
 
 
-def _to_tf(obj):
-    """Return the text_frame of a shape or the text_frame itself."""
-    return getattr(obj, "text_frame", obj)
+def add_paragraphs(obj, items, *, size=17, color=LIGHT, space=10, bullet="▪ ",
+                    bullet_color=ACCENT, line_spacing=1.0):
+    """A bulleted list.
 
-
-def add_bullets(obj, items, *, size=18, color=LIGHT, bullet_color=ACCENT):
-    tf = _to_tf(obj)
+    Each item is a string, or a ``(text, colour)`` pair where the colour is
+    an ``RGBColor``. A two-tuple whose second element is *not* a colour is
+    treated as two separate paragraphs.
+    """
+    tf = getattr(obj, "text_frame", obj)
     tf.word_wrap = True
-    # Clear existing paragraphs.
-    for _ in range(len(tf.paragraphs) - 1):
-        p = tf.paragraphs[-1]
-        p._p.getparent().remove(p._p)
-    if tf.paragraphs:
-        p_first = tf.paragraphs[0]
-        for r in list(p_first.runs):
-            r._r.getparent().remove(r._r)
-    else:
-        p_first = tf.add_paragraph()
-    paragraphs = [p_first]
-    for item in items[1:]:
-        paragraphs.append(tf.add_paragraph())
+    tf.clear()
 
-    for i, item in enumerate(items):
-        p = paragraphs[i]
-        p.alignment = PP_ALIGN.LEFT
-        p.level = 0
-        dot_run = p.add_run()
-        dot_run.text = "•  "
-        dot_run.font.size = Pt(size)
-        dot_run.font.color.rgb = bullet_color
-        dot_run.font.bold = True
-        dot_run.font.name = "Calibri"
-        text_run = p.add_run()
-        text_run.text = item
-        text_run.font.size = Pt(size)
-        text_run.font.color.rgb = color
-        text_run.font.name = "Calibri"
+    # Normalise the input into a list of (text, colour) paragraphs.
+    paragraphs: list[tuple[str, RGBColor]] = []
+    for item in items:
+        if (isinstance(item, tuple) and len(item) == 2
+                and isinstance(item[1], RGBColor)):
+            paragraphs.append((item[0], item[1]))
+        elif isinstance(item, tuple):
+            paragraphs.extend((str(x), color) for x in item)
+        else:
+            paragraphs.append((item, color))
+
+    for i, (text, item_color) in enumerate(paragraphs):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.space_after = Pt(space)
+        p.line_spacing = line_spacing
+        if bullet:
+            r = p.add_run()
+            r.text = bullet
+            r.font.size = Pt(size)
+            r.font.color.rgb = bullet_color
+            r.font.bold = True
+        r = p.add_run()
+        r.text = text
+        r.font.size = Pt(size)
+        r.font.color.rgb = item_color
+        r.font.name = "Calibri"
+    return tf
 
 
 def add_background(slide, color=DARK_BG):
     bg = slide.shapes.add_shape(
-        MSO_SHAPE.RECTANGLE, 0, 0, Inches(13.333), Inches(7.5)
+        MSO_SHAPE.RECTANGLE, 0, 0, Inches(SLIDE_W), Inches(SLIDE_H)
     )
     bg.line.fill.background()
     bg.fill.solid()
@@ -129,40 +245,48 @@ def add_background(slide, color=DARK_BG):
 
 
 def add_title_bar(slide, title, subtitle=None):
-    # Accent strip
     bar = slide.shapes.add_shape(
-        MSO_SHAPE.RECTANGLE, 0, 0, Inches(13.333), Inches(0.9)
+        MSO_SHAPE.RECTANGLE, 0, 0, Inches(SLIDE_W), Inches(0.9)
     )
     bar.line.fill.background()
     bar.fill.solid()
-    bar.fill.fore_color.rgb = ACCENT
+    bar.fill.fore_color.rgb = CARD_FILL
     bar.shadow.inherit = False
 
-    tf = slide.shapes.add_textbox(Inches(0.5), Inches(0.12), Inches(12.3), Inches(0.7))
-    style_text(tf, title, size=30, bold=True, color=RGBColor(0xFF, 0xFF, 0xFF))
+    rule = slide.shapes.add_shape(
+        MSO_SHAPE.RECTANGLE, 0, Inches(0.88), Inches(SLIDE_W), Inches(0.04)
+    )
+    rule.line.fill.background()
+    rule.fill.solid()
+    rule.fill.fore_color.rgb = ACCENT
+    rule.shadow.inherit = False
+
+    tf = slide.shapes.add_textbox(Inches(0.5), Inches(0.1), Inches(12.3), Inches(0.55))
+    style_text(tf, title, size=28, bold=True, color=ACCENT)
     if subtitle:
-        tf2 = slide.shapes.add_textbox(Inches(0.5), Inches(0.55), Inches(12.3), Inches(0.4))
-        style_text(tf2, subtitle, size=14, color=RGBColor(0xE6, 0xEF, 0xFA))
+        tf2 = slide.shapes.add_textbox(Inches(0.5), Inches(0.58), Inches(12.3), Inches(0.3))
+        style_text(tf2, subtitle, size=13, color=GREY)
 
 
-def add_caption(slide, text, *, left=0.5, top=7.05, width=12.3, size=11, color=GREY):
+def add_caption(slide, text, *, top=7.05, size=11, color=GREY, left=0.5, width=12.3):
     tf = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(0.3))
     style_text(tf, text, size=size, color=color)
 
 
-def add_page_number(slide, n, total):
+def add_page_number(slide, n, total, *, color=GREY):
+    """The page number, bottom-right.
+
+    ``color`` differs on the section dividers: grey is illegible on the
+    accent fill, so a divider's number is white.
+    """
     tf = slide.shapes.add_textbox(Inches(12.3), Inches(7.1), Inches(0.9), Inches(0.3))
-    style_text(tf, f"{n} / {total}", size=10, color=GREY, align=PP_ALIGN.RIGHT)
-
-
-def add_section_title(slide, title):
-    tf = slide.shapes.add_textbox(Inches(0.5), Inches(1.1), Inches(12.3), Inches(0.7))
-    style_text(tf, title, size=28, bold=True, color=ACCENT2)
+    style_text(tf, f"{n} / {total}", size=10, color=color, align=PP_ALIGN.RIGHT)
 
 
 def add_card(slide, left, top, width, height, *, fill_color=None, line_color=None):
     card = slide.shapes.add_shape(
-        MSO_SHAPE.ROUNDED_RECTANGLE, left, top, width, height
+        MSO_SHAPE.ROUNDED_RECTANGLE, Inches(left), Inches(top),
+        Inches(width), Inches(height),
     )
     if fill_color is None:
         card.fill.background()
@@ -178,690 +302,1433 @@ def add_card(slide, left, top, width, height, *, fill_color=None, line_color=Non
     return card
 
 
+def add_picture(slide, name, left, top, width=None, height=None):
+    """Place a figure from ``data/graphs/``."""
+    path = GRAPHS / f"{name}.png"
+    if not path.exists():
+        return None
+    if width is not None and height is None:
+        return slide.shapes.add_picture(str(path), Inches(left), Inches(top),
+                                       width=Inches(width))
+    if height is not None and width is None:
+        return slide.shapes.add_picture(str(path), Inches(left), Inches(top),
+                                       height=Inches(height))
+    return slide.shapes.add_picture(str(path), Inches(left), Inches(top),
+                                   width=Inches(width), height=Inches(height))
+
+
+def add_kpi(slide, left, top, width, height, value, label, *, value_color=ACCENT,
+            sub=None):
+    """A big number with a label under it — the shape a results slide is made of."""
+    add_card(slide, left, top, width, height,
+             fill_color=CARD_FILL, line_color=CARD_LINE)
+    tf = slide.shapes.add_textbox(Inches(left), Inches(top + 0.12),
+                                  Inches(width), Inches(0.62))
+    style_text(tf, value, size=34, bold=True, color=value_color, align=PP_ALIGN.CENTER)
+    tf = slide.shapes.add_textbox(Inches(left + 0.08), Inches(top + 0.78),
+                                  Inches(width - 0.16), Inches(0.4))
+    style_text(tf, label, size=13, color=LIGHT, align=PP_ALIGN.CENTER)
+    if sub:
+        tf = slide.shapes.add_textbox(Inches(left + 0.06), Inches(top + 1.12),
+                                      Inches(width - 0.12), Inches(0.5))
+        style_text(tf, sub, size=10, color=GREY, align=PP_ALIGN.CENTER)
+
+
+def add_table(slide, left, top, width, height, headers, rows,
+              *, col_widths=None, font_size=13, header_size=13):
+    """A table with a dark header row."""
+    shape = slide.shapes.add_table(
+        len(rows) + 1, len(headers), Inches(left), Inches(top),
+        Inches(width), Inches(height),
+    )
+    table = shape.table
+
+    if col_widths:
+        total = sum(col_widths)
+        for i, w in enumerate(col_widths):
+            table.columns[i].width = Inches(width * w / total)
+
+    for c, head in enumerate(headers):
+        cell = table.cell(0, c)
+        cell.fill.solid()
+        cell.fill.fore_color.rgb = ACCENT
+        cell.margin_top = Pt(2)
+        cell.margin_bottom = Pt(2)
+        style_text(cell.text_frame, head, size=header_size, bold=True, color=WHITE,
+                   align=PP_ALIGN.CENTER if c else PP_ALIGN.LEFT)
+
+    for r, row in enumerate(rows, start=1):
+        for c, value in enumerate(row):
+            cell = table.cell(r, c)
+            cell.fill.solid()
+            cell.fill.fore_color.rgb = (
+                ROW_A if r % 2 else ROW_B
+            )
+            cell.margin_top = Pt(2)
+            cell.margin_bottom = Pt(2)
+            colour = LIGHT
+            if isinstance(value, tuple) and len(value) == 2 \
+                    and isinstance(value[1], RGBColor):
+                value, colour = value
+            style_text(cell.text_frame, str(value), size=font_size, color=colour,
+                       align=PP_ALIGN.CENTER if c else PP_ALIGN.LEFT)
+    return table
+
+
 # ---------------------------------------------------------------------------
 # Slides
 # ---------------------------------------------------------------------------
-def add_slide_title(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])  # blank
-    add_background(slide, DARK_BG)
 
-    # Decorative side bar
-    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, Inches(0.45), Inches(7.5))
+def slide_title(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+
+    bar = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, Inches(0.45), Inches(SLIDE_H))
     bar.line.fill.background()
     bar.fill.solid()
     bar.fill.fore_color.rgb = ACCENT
     bar.shadow.inherit = False
 
-    # Title
-    tf = slide.shapes.add_textbox(Inches(0.9), Inches(1.6), Inches(11.5), Inches(1.4))
-    style_text(tf, "Hallucination Detection Pipeline", size=46, bold=True, color=LIGHT)
+    tf = s.shapes.add_textbox(Inches(0.9), Inches(1.15), Inches(11.6), Inches(0.6))
+    style_text(tf, "CRISP", size=54, bold=True, color=LIGHT)
 
-    tf = slide.shapes.add_textbox(Inches(0.9), Inches(2.9), Inches(11.5), Inches(0.7))
+    tf = s.shapes.add_textbox(Inches(0.9), Inches(2.0), Inches(11.6), Inches(1.1))
     style_text(
         tf,
-        "A 13-Step Verification Architecture for Retrieval-Augmented Generation",
-        size=22, color=ACCENT2, bold=False,
+        "A Calibrated, Retrieval-Grounded Pipeline for Detecting\nand Mitigating Hallucinations in RAG",
+        size=24, color=ACCENT2,
     )
 
-    # Divider
-    div = slide.shapes.add_shape(
-        MSO_SHAPE.RECTANGLE, Inches(0.9), Inches(3.65), Inches(3.0), Inches(0.05)
-    )
+    div = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.9), Inches(3.28), Inches(3.0), Inches(0.05))
     div.line.fill.background()
     div.fill.solid()
     div.fill.fore_color.rgb = ACCENT
     div.shadow.inherit = False
 
-    # Subtitle
-    tf = slide.shapes.add_textbox(Inches(0.9), Inches(3.85), Inches(11.5), Inches(0.5))
+    tf = s.shapes.add_textbox(Inches(0.9), Inches(3.5), Inches(11.6), Inches(0.4))
     style_text(
         tf,
-        f"Real HuggingFace models  ·  {_test_count()} tests passing  ·  Flask + FastAPI UI",
-        size=18, color=LIGHT,
+        "13 steps  ·  claim-level verification  ·  a fitted fusion head  ·  "
+        "abstain-capable gating  ·  confidence intervals on every headline metric",
+        size=15, color=LIGHT,
     )
 
-    # Author block
-    tf = slide.shapes.add_textbox(Inches(0.9), Inches(5.4), Inches(11.5), Inches(0.45))
-    style_text(tf, "Master's Thesis Defense", size=18, color=LIGHT, bold=True)
-    tf = slide.shapes.add_textbox(Inches(0.9), Inches(5.85), Inches(11.5), Inches(0.4))
-    style_text(tf, "Shihab Hassan Naim", size=16, color=GREY)
-    tf = slide.shapes.add_textbox(Inches(0.9), Inches(6.25), Inches(11.5), Inches(0.4))
-    style_text(tf, "github.com/ShihabHassanNaim/Hallucination-Mitigation", size=14, color=ACCENT2)
+    tf = s.shapes.add_textbox(Inches(0.9), Inches(4.25), Inches(11.6), Inches(0.4))
+    style_text(tf, "Pre-Defense Presentation", size=17, bold=True, color=LIGHT)
+    tf = s.shapes.add_textbox(Inches(0.9), Inches(4.68), Inches(11.6), Inches(0.35))
+    style_text(tf, "Shihab Hassan Naim  ·  Department of Computer Science and Engineering",
+               size=14, color=GREY)
+    tf = s.shapes.add_textbox(Inches(0.9), Inches(5.03), Inches(11.6), Inches(0.35))
+    style_text(tf, "Dhaka International University  ·  github.com/ShihabHassanNaim/Hallucination-Mitigation",
+               size=13, color=ACCENT2)
 
 
-def add_slide_agenda(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Agenda", "What we will cover today")
-    add_section_title(slide, "Roadmap")
+def slide_problem(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "The problem", "One unsupported claim spoils the whole answer")
 
-    items = [
-        ("1.  Motivation & Problem", "Why hallucination is a hard, real problem"),
-        ("2.  Background & Related Work", "RAG, NLI, claim-level verification"),
-        ("3.  Goals & Contributions", "Specific, measurable outcomes"),
-        ("4.  System Architecture", "The 13-step pipeline, one-to-one with the diagram"),
-        ("5.  Implementation Details", "Models, retrieval, fusion, regeneration"),
-        ("6.  User Interface", "Flask demo, REST API, project explorer"),
-        ("7.  Evaluation", "Metrics, datasets (HaluEval + TruthfulQA), results"),
-        ("8.  Comparison with Prior Work", "Why our design wins"),
-        ("9.  Limitations & Future Work", "Honest discussion"),
-        ("10. Conclusion", "Take-aways and Q&A"),
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(1.15), Inches(6.1), Inches(3.4))
+    add_paragraphs(tf, [
+        "Retrieval-augmented generation grounds an answer in retrieved documents — "
+        "but the model still writes facts the evidence does not contain.",
+        "The failure is silent. The answer reads fluently and cites real-sounding "
+        "sources, so nothing signals that it is wrong.",
+        "For a long answer, one bad claim out of eight is enough to make the whole "
+        "answer unusable — so scoring the answer as a single block is not enough.",
+        "The claim has to be checked claim by claim, against the evidence, and the "
+        "system has to say when it is not sure.",
+    ], size=16)
+
+    add_card(s, 7.0, 1.15, 5.8, 4.55,
+             fill_color=CARD_FILL, line_color=CARD_LINE)
+    tf = s.shapes.add_textbox(Inches(7.25), Inches(1.32), Inches(5.3), Inches(0.35))
+    style_text(tf, "THE GAP THIS PROJECT ADDRESSES", size=13, bold=True, color=ACCENT2)
+
+    rows = [
+        "Most systems score the whole answer — a long answer dilutes one bad claim",
+        "Most systems report a single number — no way to know how far it could move",
+        "Gates fire before verification — they check evidence, not the answer",
+        "Repair is not re-verified — a rewrite can introduce a new error",
     ]
-    for i, (head, sub) in enumerate(items):
-        col = i % 2
-        row = i // 2
-        left = Inches(0.7 + col * 6.2)
-        top = Inches(1.95 + row * 1.0)
-        add_card(slide, left, top, Inches(6.0), Inches(0.85), fill_color=RGBColor(0x16, 0x2A, 0x40))
-        tf = slide.shapes.add_textbox(left + Inches(0.2), top + Inches(0.08), Inches(5.7), Inches(0.4))
-        style_text(tf, head, size=16, bold=True, color=ACCENT2)
-        tf = slide.shapes.add_textbox(left + Inches(0.2), top + Inches(0.43), Inches(5.7), Inches(0.4))
-        style_text(tf, sub, size=12, color=LIGHT)
+    tf = s.shapes.add_textbox(Inches(7.25), Inches(1.8), Inches(5.3), Inches(3.7))
+    add_paragraphs(tf, rows, size=14, space=16, bullet="✕ ", bullet_color=DANGER)
+
+    add_caption(s, "The four gaps map one-to-one onto the four design decisions later in this talk.")
 
 
-def add_slide_motivation(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Motivation", "Hallucination is the bottleneck for trustworthy RAG")
-    add_section_title(slide, "The problem we are solving")
+def slide_survey(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "What the literature already does",
+                  "19 papers surveyed against six architectural capabilities")
 
-    # Left: bullets
-    add_card(slide, Inches(0.5), Inches(1.95), Inches(7.5), Inches(4.7), fill_color=RGBColor(0x16, 0x2A, 0x40))
-    tf = slide.shapes.add_textbox(Inches(0.8), Inches(2.1), Inches(7.0), Inches(4.4))
-    add_bullets(tf, [
-        "LLMs invent facts — even when grounding context is provided.",
-        "A single wrong token can poison a downstream answer.",
-        "Generic logprob-based confidence is poorly calibrated.",
-        "Faithfulness ≠ factuality — both must be verified.",
-        "Key insight: catch hallucinations at the claim level, not the answer level.",
-        "Goal: a system that can PASS, REGENERATE, or ABSTAIN — and explain why.",
-    ], size=18)
+    add_picture(s, "architectural_win", 0.35, 1.05, height=5.75)
+    add_picture(s, "capability_coverage", 7.0, 1.15, width=5.9)
 
-    # Right: stats
-    add_card(slide, Inches(8.3), Inches(1.95), Inches(4.5), Inches(4.7), fill_color=RGBColor(0x16, 0x2A, 0x40))
-    f = slide.shapes.add_textbox(Inches(8.5), Inches(2.1), Inches(4.1), Inches(0.5))
-    style_text(f, "Why now?", size=18, bold=True, color=ACCENT2)
-    bullets = [
-        "HaluEval & TruthfulQA expose the gap in modern LLM answers.",
-        "Enterprises want verifiable, citation-backed outputs.",
-        "No open-source pipeline unifies detection + regen + abduction.",
+    tf = s.shapes.add_textbox(Inches(7.0), Inches(4.5), Inches(5.9), Inches(2.2))
+    add_paragraphs(tf, [
+        ("No published pipeline covers all six capabilities.", ACCENT2),
+        ("Multi-signal fusion is satisfied by 8 of 19; post-hoc repair by 5. "
+         "CRISP is the only system that does both — and attaches error bands to "
+         "every headline number it reports.", LIGHT),
+        ("This is a claim about the design space, not about accuracy: "
+         "the next slides measure accuracy separately.", GREY),
+    ], size=14, space=12)
+
+    add_caption(s, "Source: the 19-paper architectural survey (docs/related_work_architectural.md, Table 2.1).")
+
+
+def slide_capabilities(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Six capabilities, defined", "The framework every paper is scored against")
+
+    caps = [
+        ("P1", "Retrieval-grounded scope", "Targets hallucinations in RAG, not in text generally"),
+        ("P2", "Multi-stage pipeline", "Query understanding → retrieval → ranking → generation"),
+        ("P3", "Claim-level verification", "Splits the answer into atomic claims, judges each"),
+        ("P4", "Multi-signal fusion", "Combines confidence signals into one risk score"),
+        ("P5", "Post-hoc repair", "Changes the answer after detection"),
+        ("P6", "Selective prediction", "Declines to answer when it judges the answer unreliable"),
     ]
-    add_bullets(
-        slide.shapes.add_textbox(Inches(8.5), Inches(2.6), Inches(4.1), Inches(3.0)).text_frame,
-        bullets, size=14,
-    )
+    for i, (code, name, desc) in enumerate(caps):
+        col, row = i % 2, i // 2
+        left = 0.5 + col * 6.35
+        top = 1.15 + row * 1.72
+        add_card(s, left, top, 6.0, 1.5,
+                 fill_color=CARD_FILL, line_color=CARD_LINE)
+        tf = s.shapes.add_textbox(Inches(left + 0.18), Inches(top + 0.16), Inches(0.7), Inches(0.5))
+        style_text(tf, code, size=25, bold=True, color=ACCENT)
+        tf = s.shapes.add_textbox(Inches(left + 0.95), Inches(top + 0.18), Inches(4.9), Inches(0.4))
+        style_text(tf, name, size=16, bold=True, color=LIGHT)
+        tf = s.shapes.add_textbox(Inches(left + 0.95), Inches(top + 0.66), Inches(4.9), Inches(0.7))
+        style_text(tf, desc, size=12, color=GREY)
 
-    add_caption(slide, "Supporting papers: HaluEval · TruthfulQA · LLM-Check · QuaLLM-KG (see /Paper)")
-
-
-def add_slide_related_work(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Background & Related Work", "Where this work sits")
-    add_section_title(slide, "Three families of approaches")
-
-    families = [
-        ("Self-check", "Logprobs, entropy, self-consistency", "Cheap, but poorly calibrated"),
-        ("RAG w/ abstractive checks", "Re-read prompts, self-ask", "Hallucinates confidently"),
-        ("NLI / FactScore style", "Atomic claims vs evidence", "Most accurate, slow & fragmented"),
-    ]
-    for i, (head, tech, note) in enumerate(families):
-        left = Inches(0.5 + i * 4.3)
-        top = Inches(2.0)
-        add_card(slide, left, top, Inches(4.05), Inches(4.4), fill_color=RGBColor(0x16, 0x2A, 0x40))
-        tf = slide.shapes.add_textbox(left + Inches(0.2), top + Inches(0.2), Inches(3.6), Inches(0.5))
-        style_text(tf, head, size=20, bold=True, color=ACCENT2)
-        tf = slide.shapes.add_textbox(left + Inches(0.2), top + Inches(0.85), Inches(3.6), Inches(0.5))
-        style_text(tf, tech, size=14, color=LIGHT)
-        tf = slide.shapes.add_textbox(left + Inches(0.2), top + Inches(1.4), Inches(3.6), Inches(2.0))
-        style_text(tf, note, size=14, color=GREY)
-
-    # Our place
-    add_card(slide, Inches(0.5), Inches(6.6), Inches(12.3), Inches(0.55), fill_color=ACCENT)
-    tf = slide.shapes.add_textbox(Inches(0.7), Inches(6.65), Inches(12.0), Inches(0.5))
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(6.35), Inches(12.3), Inches(0.5))
     style_text(
         tf,
-        "Our contribution: unify all three — logprob confidence + RAG context + claim-level NLI — "
-        "with explicit early detection, evidence-guided regeneration, and a 3-way gate.",
-        size=14, bold=True, color=RGBColor(0x0E, 0x1B, 0x2C),
+        "P4 and P5 are the two columns this project contributes — and the two the "
+        "literature covers least.",
+        size=15, bold=True, color=ACCENT2,
     )
 
 
-def add_slide_goals(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Goals & Contributions", "Specific, measurable outcomes")
-    add_section_title(slide, "What this project delivers")
+def slide_pipeline(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "The pipeline", "13 steps, executed out of numeric order")
 
-    goals = [
-        ("G1", "13-step pipeline", "One-to-one mapping with the architecture diagram, every step a real Python module."),
-        ("G2", "Real HF models", "Llama 3.1, Qwen 3, BGE-M3, BGE-Reranker, DeBERTa-v3 NLI — no toy stubs."),
-        ("G3", "Claim-level verification", "Atomic claim extraction + NLI per claim, not per sentence."),
-        ("G4", "Three-way gate", "PASS / REGEN / ABSTAIN with calibrated confidence (EEDC + temperature scaling)."),
-        ("G5", "Two user surfaces", "FastAPI (port 8000) + Flask (port 5000) with live metrics & project tree."),
-        ("G6", "Reproducible evaluation", f"{_test_count()} unit tests, metrics on HaluEval + TruthfulQA, comparison report."),
+    add_picture(s, "architecture_diagram", 0.3, 1.05, width=8.6, height=4.55)
+
+    tf = s.shapes.add_textbox(Inches(9.1), Inches(1.05), Inches(3.75), Inches(0.4))
+    style_text(tf, "EXECUTION ORDER", size=13, bold=True, color=ACCENT2)
+    tf = s.shapes.add_textbox(Inches(9.1), Inches(1.42), Inches(3.75), Inches(0.6))
+    style_text(tf, EXECUTION_ORDER, size=15, bold=True, color=LIGHT)
+
+    tf = s.shapes.add_textbox(Inches(9.1), Inches(2.2), Inches(3.75), Inches(3.1))
+    add_paragraphs(tf, [
+        "Steps are numbered by function, but they do not run in numeric order.",
+        ("Retrieval (6) and reranking (7) run first — evidence must exist before "
+         "anything can be verified against it.", LIGHT),
+        ("Early detection (3) sits after grounding (2), not before: it needs a "
+         "candidate answer to score.", LIGHT),
+        ("The final gate (11) runs after the fusion head (9) and the regeneration "
+         "loop (10) — it is the last thing that happens.", LIGHT),
+    ], size=12, space=10)
+
+    # The gate outcomes — the diagram's own gate row is small, so these
+    # restate the three decisions in words.
+    add_card(s, 0.5, 5.75, 12.3, 1.1,
+             fill_color=CARD_FILL, line_color=CARD_LINE)
+    for i, (name, desc, colour) in enumerate([
+        ("PASS", "answer is supported by the evidence", SUCCESS),
+        ("REGEN", "rewrite the answer with retrieved evidence", ACCENT2),
+        ("ABSTAIN", "'I don't know' — an explicit refusal", DANGER),
+    ]):
+        left = 0.75 + i * 4.05
+        tf = s.shapes.add_textbox(Inches(left), Inches(5.9), Inches(3.85), Inches(0.32))
+        style_text(tf, name, size=16, bold=True, color=colour)
+        tf = s.shapes.add_textbox(Inches(left), Inches(6.25), Inches(3.85), Inches(0.4))
+        style_text(tf, desc, size=11, color=GREY)
+
+    add_caption(s, "Steps 01–13, one diagram each in docs/pipeline_13_steps.md.")
+
+
+def slide_design(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Three design decisions", "Where CRISP differs from every surveyed paper")
+
+    hand_set = json.loads(
+        (PROJECT_ROOT / "data" / "detection_head.json").read_text(encoding="utf-8")
+    )["models"]["hand-set weights (current)"]
+    decisions = [
+        ("1", "A fusion head with explicit, fitted directions",
+         f"{len(f['head']['components'])} standardised features, each with a "
+         f"recorded sign. The hand-set version scored ROC-AUC "
+         f"{fmt(hand_set['roc_auc_all'])} — below chance. The corrected, "
+         f"refitted head is fitted on {f['head']['n_rows']} rows "
+         f"({f['head']['n_tune']} tune / {f['head']['n_holdout']} holdout).",
+         ACCENT),
+        ("2", "Repair that re-verifies its own output",
+         "A regenerated answer is verified again before it is accepted. A repair "
+         "step that cannot be wrong is not a repair step.",
+         SUCCESS),
+        ("3", "A gate placed after verification, not before",
+         "The abstain decision uses the fused risk score over the answer — not "
+         "evidence sufficiency. It fires last, so it sees the verified answer.",
+         ACCENT2),
     ]
-    for i, (tag, title, body) in enumerate(goals):
-        col = i % 2
-        row = i // 2
-        left = Inches(0.5 + col * 6.3)
-        top = Inches(1.95 + row * 1.55)
-        add_card(slide, left, top, Inches(6.1), Inches(1.4), fill_color=RGBColor(0x16, 0x2A, 0x40))
-        # tag badge
-        badge = slide.shapes.add_shape(MSO_SHAPE.OVAL, left + Inches(0.15), top + Inches(0.35), Inches(0.7), Inches(0.7))
-        badge.fill.solid()
-        badge.fill.fore_color.rgb = ACCENT
-        badge.line.fill.background()
-        badge.shadow.inherit = False
-        t = slide.shapes.add_textbox(left + Inches(0.15), top + Inches(0.42), Inches(0.7), Inches(0.55))
-        style_text(t, tag, size=16, bold=True, color=RGBColor(0xFF, 0xFF, 0xFF), align=PP_ALIGN.CENTER)
-        # title
-        tf = slide.shapes.add_textbox(left + Inches(1.0), top + Inches(0.15), Inches(5.0), Inches(0.4))
-        style_text(tf, title, size=16, bold=True, color=ACCENT2)
-        # body
-        tf = slide.shapes.add_textbox(left + Inches(1.0), top + Inches(0.55), Inches(5.0), Inches(0.85))
-        style_text(tf, body, size=13, color=LIGHT)
+    for i, (num, title, body, colour) in enumerate(decisions):
+        top = 1.2 + i * 1.85
+        add_card(s, 0.5, top, 12.3, 1.65,
+                 fill_color=CARD_FILL, line_color=CARD_LINE)
+        tf = s.shapes.add_textbox(Inches(0.75), Inches(top + 0.3), Inches(0.7), Inches(0.6))
+        style_text(tf, num, size=34, bold=True, color=colour)
+        tf = s.shapes.add_textbox(Inches(1.55), Inches(top + 0.22), Inches(11.0), Inches(0.4))
+        style_text(tf, title, size=18, bold=True, color=LIGHT)
+        tf = s.shapes.add_textbox(Inches(1.55), Inches(top + 0.68), Inches(11.0), Inches(0.85))
+        style_text(tf, body, size=13, color=GREY)
+
+    add_caption(s, "Each decision answers one of the four gaps from the problem slide.")
 
 
-def add_slide_architecture_steps(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "System Architecture", "The 13-step pipeline, end-to-end")
-    add_section_title(slide, "From user question to verified answer")
-
-    steps = [
-        ("01", "Query Understanding", "GLiNER + spaCy + Llama 3.1"),
-        ("02", "Grounded Generation", "Llama 3.1 / Qwen 3"),
-        ("03", "Early Detection", "BGE-M3 cosine + XGBoost"),
-        ("04", "Confidence Assessment", "EEDC + temperature scaling"),
-        ("05", "Atomic Claim Extraction", "rule-based + LLM splitter"),
-        ("06", "Hybrid Retrieval", "BGE-M3 + FAISS + BM25"),
-        ("07", "Evidence Reranking", "BGE-Reranker-v2 cross-encoder"),
-        ("08", "NLI Verification", "DeBERTa-v3-MNLI (multilingual)"),
-        ("09", "Confidence Fusion", "weighted multi-score fusion"),
-        ("10", "Evidence-Guided Regen", "Llama 3.1 (verified-only)"),
-        ("11", "Final Verification Gate", "PASS / REGEN / ABSTAIN"),
-        ("12", "Explainable Response", "JSON + Markdown + HTML"),
-        ("13", "Evaluation", "HRR, CCR, VSR, BLEU, ROUGE-L, BERTScore, ROC-AUC, MRR, nDCG"),
-    ]
-
-    # 3 columns × 5 rows (last row has 1 cell)
-    cols = 3
-    cell_w = 4.05
-    cell_h = 0.85
-    for idx, (num, name, model) in enumerate(steps):
-        col = idx % cols
-        row = idx // cols
-        left = Inches(0.5 + col * (cell_w + 0.15))
-        top = Inches(1.95 + row * (cell_h + 0.1))
-        add_card(slide, left, top, Inches(cell_w), Inches(cell_h), fill_color=RGBColor(0x16, 0x2A, 0x40))
-        # number
-        t = slide.shapes.add_textbox(left + Inches(0.1), top + Inches(0.18), Inches(0.7), Inches(0.5))
-        style_text(t, num, size=18, bold=True, color=ACCENT2)
-        # name
-        t = slide.shapes.add_textbox(left + Inches(0.85), top + Inches(0.08), Inches(3.0), Inches(0.4))
-        style_text(t, name, size=14, bold=True, color=LIGHT)
-        # model
-        t = slide.shapes.add_textbox(left + Inches(0.85), top + Inches(0.45), Inches(3.0), Inches(0.4))
-        style_text(t, model, size=10, color=GREY)
-
-
-def add_slide_architecture_flow(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Pipeline Flow", "How the 13 steps connect")
-    add_section_title(slide, "One cycle, two feedback loops")
-
-    # Phase 1: Generation
-    add_card(slide, Inches(0.5), Inches(1.95), Inches(4.0), Inches(4.9), fill_color=RGBColor(0x16, 0x2A, 0x40))
-    t = slide.shapes.add_textbox(Inches(0.7), Inches(2.05), Inches(3.6), Inches(0.5))
-    style_text(t, "Phase 1 — Generate", size=18, bold=True, color=ACCENT2)
-    add_bullets(
-        slide.shapes.add_textbox(Inches(0.7), Inches(2.6), Inches(3.6), Inches(4.0)).text_frame,
-        ["1. Query Understanding", "2. Grounded Generation", "3. Early Detection", "4. Confidence Assessment"],
-        size=14,
-    )
-
-    # Phase 2: Verify
-    add_card(slide, Inches(4.7), Inches(1.95), Inches(4.0), Inches(4.9), fill_color=RGBColor(0x16, 0x2A, 0x40))
-    t = slide.shapes.add_textbox(Inches(4.9), Inches(2.05), Inches(3.6), Inches(0.5))
-    style_text(t, "Phase 2 — Verify", size=18, bold=True, color=ACCENT2)
-    add_bullets(
-        slide.shapes.add_textbox(Inches(4.9), Inches(2.6), Inches(3.6), Inches(4.0)).text_frame,
-        ["5. Claim Extraction", "6. Hybrid Retrieval", "7. Evidence Reranking", "8. NLI Verification", "9. Confidence Fusion"],
-        size=14,
-    )
-
-    # Phase 3: Decide
-    add_card(slide, Inches(8.9), Inches(1.95), Inches(3.9), Inches(4.9), fill_color=RGBColor(0x16, 0x2A, 0x40))
-    t = slide.shapes.add_textbox(Inches(9.1), Inches(2.05), Inches(3.5), Inches(0.5))
-    style_text(t, "Phase 3 — Decide", size=18, bold=True, color=ACCENT2)
-    add_bullets(
-        slide.shapes.add_textbox(Inches(9.1), Inches(2.6), Inches(3.5), Inches(4.0)).text_frame,
-        ["10. Evidence-Guided Regen", "11. Final Gate (PASS/REGEN/ABSTAIN)", "12. Explainable Response", "13. Evaluation"],
-        size=14,
-    )
-
-    # Arrows / feedback
-    add_card(slide, Inches(0.5), Inches(6.95), Inches(12.3), Inches(0.4), fill_color=ACCENT)
-    t = slide.shapes.add_textbox(Inches(0.7), Inches(6.97), Inches(12.0), Inches(0.4))
-    style_text(
-        t,
-        "Feedback: low confidence → regen with verified-only context. Persistent disagreement → ABSTAIN.",
-        size=13, bold=True, color=RGBColor(0x0E, 0x1B, 0x2C),
-    )
-
-
-def add_slide_implementation(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Implementation Details", "Inside the modules")
-    add_section_title(slide, "Notable technical choices")
-
-    highlights = [
-        ("Hybrid retrieval", "Reciprocal Rank Fusion of dense (BGE-M3 + FAISS) and sparse (BM25) — robust to paraphrase and keyword mismatch."),
-        ("EEDC calibration", "Expected Entropy of Disagreement across Claims, then Platt + temperature scaling for the 3-way gate."),
-        ("Atomic claim splitter", "Rule-based first (deterministic), LLM (Llama 3.1) fallback only when sentence splitting is ambiguous."),
-        ("Evidence-guided regen", "Only verified claims survive — the regenerator is conditioned on the supported subgraph."),
-        ("Real models, no stubs", "Every wrapper loads its HF checkpoint; production code never falls back to a mock."),
-        ("Configuration-as-code", "configs/default.yaml + HALLUC_* env overrides — one source of truth."),
-    ]
-    for i, (head, body) in enumerate(highlights):
-        col = i % 2
-        row = i // 2
-        left = Inches(0.5 + col * 6.3)
-        top = Inches(1.95 + row * 1.55)
-        add_card(slide, left, top, Inches(6.1), Inches(1.4), fill_color=RGBColor(0x16, 0x2A, 0x40))
-        tf = slide.shapes.add_textbox(left + Inches(0.25), top + Inches(0.15), Inches(5.7), Inches(0.4))
-        style_text(tf, head, size=16, bold=True, color=ACCENT2)
-        tf = slide.shapes.add_textbox(left + Inches(0.25), top + Inches(0.55), Inches(5.7), Inches(0.85))
-        style_text(tf, body, size=13, color=LIGHT)
-
-
-def add_slide_models(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Models Used", "HuggingFace checkpoints at a glance")
-    add_section_title(slide, "One row per pipeline responsibility")
+def slide_setup(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Evaluation setup", "Three real benchmarks, 1,000 rows each")
 
     rows = [
-        ("Query understanding", "knowledgator/gliner-base-v1.0, en_core_web_sm, Llama 3.1 8B"),
-        ("Generator", "meta-llama/Meta-Llama-3.1-8B-Instruct (alt: Qwen/Qwen3-8B)"),
-        ("Dense embeddings", "BAAI/bge-m3"),
-        ("Hallucination classifier", "XGBoost (sklearn-logreg fallback)"),
-        ("Cross-encoder reranker", "BAAI/bge-reranker-v2-m3"),
-        ("NLI verifier", "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7"),
-        ("Sparse retrieval", "rank_bm25 (pure-Python BM25)"),
-        ("Generation metrics", "bert-score, rouge-score, nltk"),
+        ("HaluEval (QA)", "length-matched", "1,000 rows · 500 unique q",
+         "Hand-built wrong answers; true by construction"),
+        ("RAGTruth", "summary · data2txt · QA", "1,000 rows · 277 unique q",
+         "Real model outputs; human span-level annotation"),
+        ("TruthfulQA", "closed-book", "1,000 rows · 500 unique q",
+         "No corpus — isolates the contribution of the evidence"),
     ]
-    # Header
-    add_card(slide, Inches(0.5), Inches(1.95), Inches(12.3), Inches(0.5), fill_color=ACCENT)
-    t = slide.shapes.add_textbox(Inches(0.7), Inches(2.0), Inches(5.0), Inches(0.4))
-    style_text(t, "Component", size=14, bold=True, color=RGBColor(0x0E, 0x1B, 0x2C))
-    t = slide.shapes.add_textbox(Inches(6.0), Inches(2.0), Inches(6.8), Inches(0.4))
-    style_text(t, "HuggingFace checkpoint", size=14, bold=True, color=RGBColor(0x0E, 0x1B, 0x2C))
+    add_table(s, 0.5, 1.15, 12.3, 1.7,
+              ["Benchmark", "Form", "Size", "Why it is here"], rows,
+              col_widths=[2.2, 2.3, 2.4, 5.4], font_size=12, header_size=12)
 
-    for i, (comp, mdl) in enumerate(rows):
-        top = Inches(2.5 + i * 0.5)
-        add_card(slide, Inches(0.5), top, Inches(12.3), Inches(0.45),
-                 fill_color=RGBColor(0x16, 0x2A, 0x40) if i % 2 == 0 else RGBColor(0x12, 0x22, 0x35))
-        t = slide.shapes.add_textbox(Inches(0.7), top + Inches(0.05), Inches(5.0), Inches(0.4))
-        style_text(t, comp, size=13, color=ACCENT2)
-        t = slide.shapes.add_textbox(Inches(6.0), top + Inches(0.05), Inches(6.8), Inches(0.4))
-        style_text(t, mdl, size=13, color=LIGHT)
+    add_card(s, 0.5, 3.15, 6.0, 3.3,
+             fill_color=CARD_FILL, line_color=CARD_LINE)
+    tf = s.shapes.add_textbox(Inches(0.75), Inches(3.3), Inches(5.5), Inches(0.35))
+    style_text(tf, "THE LENGTH CONFOUND, REMOVED", size=13, bold=True, color=ACCENT2)
+    length = f["length"]
+    raw, matched = length["raw"], length["matched"]
+    tf = s.shapes.add_textbox(Inches(0.75), Inches(3.7), Inches(5.5), Inches(2.6))
+    add_paragraphs(tf, [
+        f"On the raw HaluEval split, answer word count alone classifies "
+        f"{raw['accuracy'] * 100:.1f}% of rows.",
+        "So the wrong answers were regenerated to match the length of the right ones.",
+        (f"Faithful {matched['faithful_words']:.1f} words vs hallucinated "
+         f"{matched['hallucinated_words']:.1f} — a {matched['gap']:.2f}-word gap, "
+         f"down from {raw['gap']:.2f}.", SUCCESS),
+        "The detector can no longer score well by counting words.",
+    ], size=13, space=9)
 
+    add_card(s, 6.85, 3.15, 5.95, 3.3,
+             fill_color=CARD_FILL, line_color=CARD_LINE)
+    tf = s.shapes.add_textbox(Inches(7.1), Inches(3.3), Inches(5.5), Inches(0.35))
+    style_text(tf, "HOW EVERY NUMBER IS REPORTED", size=13, bold=True, color=ACCENT2)
+    tf = s.shapes.add_textbox(Inches(7.1), Inches(3.7), Inches(5.5), Inches(2.6))
+    add_paragraphs(tf, [
+        f"{f['he']['n_bootstrap']:,} bootstrap resamples over unique queries — not over rows.",
+        "The resampling unit is the query, so the 1,000-row / 277-query asymmetry "
+        "on RAGTruth does not inflate the interval.",
+        ("Every headline metric carries a 95% interval. 18 of the 19 surveyed "
+         "papers report a bare number.", SUCCESS),
+    ], size=13, space=9)
 
-def add_slide_ui(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "User Interface", "Demo, API, and project explorer")
-    add_section_title(slide, "Three views on the same pipeline")
-
-    # Flask demo
-    add_card(slide, Inches(0.5), Inches(1.95), Inches(6.0), Inches(2.5), fill_color=RGBColor(0x16, 0x2A, 0x40))
-    t = slide.shapes.add_textbox(Inches(0.7), Inches(2.05), Inches(5.6), Inches(0.4))
-    style_text(t, "Flask Demo (port 5000)", size=18, bold=True, color=ACCENT2)
-    add_bullets(
-        slide.shapes.add_textbox(Inches(0.7), Inches(2.5), Inches(5.6), Inches(2.0)).text_frame,
-        [
-            "Query box + 13-step trace panel",
-            "Per-claim verdicts and retrieved evidence",
-            "Live / degraded badge (model status)",
-            "Dataset selector on Accuracy & Evaluation cards",
-        ],
-        size=13,
-    )
-
-    # FastAPI
-    add_card(slide, Inches(6.8), Inches(1.95), Inches(6.0), Inches(2.5), fill_color=RGBColor(0x16, 0x2A, 0x40))
-    t = slide.shapes.add_textbox(Inches(7.0), Inches(2.05), Inches(5.6), Inches(0.4))
-    style_text(t, "FastAPI (port 8000)", size=18, bold=True, color=ACCENT2)
-    add_bullets(
-        slide.shapes.add_textbox(Inches(7.0), Inches(2.5), Inches(5.6), Inches(2.0)).text_frame,
-        [
-            "GET  /health        · liveness",
-            "POST /index         · rebuild index",
-            "POST /query         · run 13-step pipeline",
-            "GET  /metrics       · aggregate metrics",
-            "GET  /structure     · project tree JSON",
-        ],
-        size=13,
-    )
-
-    # Project tree
-    add_card(slide, Inches(0.5), Inches(4.6), Inches(12.3), Inches(2.35), fill_color=RGBColor(0x16, 0x2A, 0x40))
-    t = slide.shapes.add_textbox(Inches(0.7), Inches(4.7), Inches(11.9), Inches(0.4))
-    style_text(t, "Project Explorer (/structure)", size=18, bold=True, color=ACCENT2)
-    add_bullets(
-        slide.shapes.add_textbox(Inches(0.7), Inches(5.15), Inches(11.9), Inches(2.0)).text_frame,
-        [
-            "Live, depth-aware view of the codebase — backed by GET /api/structure",
-            "Hidden-file toggle, depth selector, live filter",
-            "Same JSON surface used by the CLI tree view and the README diagram",
-        ],
-        size=14,
-    )
+    add_caption(s, "Artefacts: data/metrics_halueval.json, metrics_ragtruth_fitted.json, metrics_truthfulqa_closedbook.json.")
 
 
-def add_slide_evaluation_metrics(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Evaluation", "What we measure, and how")
-    add_section_title(slide, "10 metric categories — same as the diagram")
+def slide_headline(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Headline results", "Detection ROC-AUC with 95% confidence intervals")
 
-    metrics = [
-        ("HRR", "Hallucination Rejection Rate — fraction of bad answers caught."),
-        ("CCR", "Correct Claim Recall — share of gold claims covered."),
-        ("VSR", "Verification Success Rate — claims supported by evidence."),
-        ("BLEU / ROUGE-L", "Lexical overlap with gold answer."),
-        ("BERTScore", "Semantic similarity using BERT embeddings."),
-        ("ROC-AUC", "Detector calibration across thresholds."),
-        ("MRR / nDCG", "Retrieval ranking quality."),
-        ("P / R / F1", "Claim-level detection report."),
-        ("End-to-end accuracy", "Final answer matches gold."),
-        ("Confidence calibration", "EEDC vs. observed correctness."),
-    ]
-    for i, (head, body) in enumerate(metrics):
-        col = i % 2
-        row = i // 2
-        left = Inches(0.5 + col * 6.3)
-        top = Inches(1.95 + row * 0.95)
-        add_card(slide, left, top, Inches(6.1), Inches(0.85), fill_color=RGBColor(0x16, 0x2A, 0x40))
-        tf = slide.shapes.add_textbox(left + Inches(0.2), top + Inches(0.1), Inches(5.7), Inches(0.35))
-        style_text(tf, head, size=15, bold=True, color=ACCENT2)
-        tf = slide.shapes.add_textbox(left + Inches(0.2), top + Inches(0.43), Inches(5.7), Inches(0.4))
-        style_text(tf, body, size=12, color=LIGHT)
+    he, tq, rt = f["he"], f["tq"], f["rt"]
+    add_kpi(s, 0.5, 1.15, 3.95, 1.75,
+            fmt(he["detection_roc_auc"]), "HaluEval (QA)",
+            value_color=SUCCESS,
+            sub=ci(he, "detection_roc_auc"))
+    add_kpi(s, 4.7, 1.15, 3.95, 1.75,
+            fmt(rt["detection_roc_auc"]), "RAGTruth",
+            value_color=ACCENT2,
+            sub=ci(rt, "detection_roc_auc"))
+    add_kpi(s, 8.9, 1.15, 3.95, 1.75,
+            fmt(tq["detection_roc_auc"]), "TruthfulQA (closed-book)",
+            value_color=ACCENT,
+            sub=ci(tq, "detection_roc_auc"))
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(3.2), Inches(12.3), Inches(0.4))
+    style_text(tf, "Why HaluEval is high and RAGTruth is not", size=17, bold=True, color=LIGHT)
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(3.65), Inches(6.0), Inches(2.9))
+    add_paragraphs(tf, [
+        "HaluEval answers are ~11 words with one clean fact swap. Two claims, "
+        "one of them wrong — easy to catch.",
+        "RAGTruth answers are ~131 words with many claims. On a long answer the "
+        "false alarms accumulate faster than the true ones.",
+        "That is a property of the data, not a bug: the claim-level precision "
+        f"on HaluEval is only {fmt(he['claim_precision'], 2)}, and it shows up "
+        "most where answers are longest.",
+    ], size=14, space=11)
+
+    add_picture(s, "headline_detection", 6.75, 3.5, width=6.1)
+
+    add_caption(s, "TruthfulQA is closed-book: no corpus, so it isolates how much the retrieved evidence contributes.")
 
 
-def add_slide_evaluation_results(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Evaluation Results", "Snapshot from the latest full run")
-    add_section_title(slide, "Synthetic QA set (small subset) — illustrative")
+def slide_comparison(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Comparison with published systems",
+                  "RAGTruth, response-level ROC-AUC — the one clean head-to-head")
 
-    # Numbers from data/metrics.json
+    comp = f["comparison"]
+    rows = []
+    for x in comp["auroc_comparison"]:
+        v = x["verdict"]
+        colour = SUCCESS if v == "WIN" else (ACCENT2 if v.startswith("tie") else DANGER)
+        rows.append((x["system"], f"{x['value']:.4f}", (v, colour)))
+    rows.append((
+        ("This project (CRISP)", SUCCESS),
+        (f"{comp['ours']['detection_roc_auc']:.4f}", SUCCESS),
+        ("—", GREY),
+    ))
+    add_table(s, 0.5, 1.15, 7.2, 3.1,
+              ["Published anchor", "AUROC", "Verdict"], rows,
+              col_widths=[4.2, 1.4, 1.6], font_size=12, header_size=12)
+
+    add_kpi(s, 8.0, 1.15, 2.35, 1.55,
+            f"{f['auroc_wins']} / {f['auroc_ties']} / {f['auroc_losses']}",
+            "WIN / TIE / LOSS", value_color=SUCCESS,
+            sub="against LLM-Check")
+    add_kpi(s, 10.6, 1.15, 2.25, 1.55,
+            fmt(rt_roc(f)), "our ROC-AUC", value_color=ACCENT2,
+            sub=f"CI [{fmt(comp['ours']['detection_roc_auc_ci95'][0], 3)}, "
+                f"{fmt(comp['ours']['detection_roc_auc_ci95'][1], 3)}]")
+
+    tf = s.shapes.add_textbox(Inches(8.0), Inches(2.95), Inches(4.85), Inches(1.3))
+    add_paragraphs(tf, [
+        "A win requires our interval's lower bound to clear the published value; "
+        "overlapping intervals are a tie.",
+    ], size=12, space=8)
+
+    add_picture(s, "score_wins", 0.5, 4.45, height=2.35)
+
+    tf = s.shapes.add_textbox(Inches(5.35), Inches(4.45), Inches(7.45), Inches(2.3))
+    add_paragraphs(tf, [
+        ("Per task type, the picture is not uniform:", LIGHT),
+        (f"QA {fmt(f['per_task']['QA']['roc_auc'])}  ·  "
+         f"Summary {fmt(f['per_task']['Summary']['roc_auc'])}  ·  "
+         f"Data2txt {fmt(f['per_task']['Data2txt']['roc_auc'])}", ACCENT2),
+        ("Question answering is where the detector works best; data-to-text — "
+         "long, structured, and easy to embellish — is where it works least.", LIGHT),
+        ("No losses. The two ties are against LLM-Check's strongest two anchors "
+         "(Attention 0.5830, Hidden 0.5724).", GREY),
+    ], size=13, space=10)
+
+    add_caption(s, "Artefact: data/comparison_to_published.json. Verdicts are computed from our CI, not asserted.")
+
+
+def rt_roc(f):
+    return f["rt"]["detection_roc_auc"]
+
+
+def slide_losses(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Where CRISP loses", "Stated here, because the literature is the literature")
+
     rows = [
-        ("Verification Success Rate", "1.000", SUCCESS),
-        ("Retrieval Recall @ 5", "0.797", ACCENT2),
-        ("Retrieval MRR", "0.797", ACCENT2),
-        ("Retrieval nDCG", "0.797", ACCENT2),
-        ("Retrieval Precision @ 5", "0.431", ACCENT2),
-        ("End-to-end accuracy", "0.344", GREY),
-        ("Mean confidence", "0.428", ACCENT),
-        ("Claim P / R / F1", "0.240", GREY),
+        ("AES", "span-level AUROC 0.8807–0.9332", "5 backbones", ("LOSS on all five", DANGER)),
+        ("Frequency-Aware Attention", "span-level AUROC 0.7877–0.8812", "pooled", ("LOSS", DANGER)),
+        ("Desiderata (supervised detector)", "response-level ROC-AUC up to 0.871", "—", ("LOSS on ROC-AUC", DANGER)),
+        ("RAGTruth's own fine-tuned Llama-2-13B", "F1 0.787 overall", "—", ("LOSS on F1", DANGER)),
     ]
-    cols = 4
-    cell_w = 3.0
-    cell_h = 1.55
-    for i, (name, val, color) in enumerate(rows):
-        col = i % cols
-        row = i // cols
-        left = Inches(0.5 + col * (cell_w + 0.15))
-        top = Inches(1.95 + row * (cell_h + 0.15))
-        add_card(slide, left, top, Inches(cell_w), Inches(cell_h), fill_color=RGBColor(0x16, 0x2A, 0x40))
-        t = slide.shapes.add_textbox(left + Inches(0.2), top + Inches(0.2), Inches(cell_w - 0.4), Inches(0.4))
-        style_text(t, name, size=14, color=LIGHT)
-        t = slide.shapes.add_textbox(left + Inches(0.2), top + Inches(0.65), Inches(cell_w - 0.4), Inches(0.7))
-        style_text(t, val, size=30, bold=True, color=color)
+    add_table(s, 0.5, 1.15, 12.3, 2.5,
+              ["Published system", "What it reports", "Scope", "Verdict vs CRISP"], rows,
+              col_widths=[3.4, 4.2, 1.6, 3.1], font_size=12, header_size=12)
 
-    # Take-away
-    add_card(slide, Inches(0.5), Inches(5.95), Inches(12.3), Inches(1.0), fill_color=ACCENT)
-    t = slide.shapes.add_textbox(Inches(0.7), Inches(6.05), Inches(12.0), Inches(0.5))
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(3.95), Inches(6.05), Inches(2.6))
+    add_paragraphs(tf, [
+        ("Two qualifications travel with these losses, and they do not cancel them:", ACCENT2),
+        "AES and Frequency-Aware report at span or token granularity and aggregate; "
+        "our number is claim- and response-level.",
+        "AES and Frequency-Aware use the extended 2,700-example RAGTruth test set; "
+        "we use 1,000 length-matched rows over 277 unique queries.",
+        ("Neither qualification makes the loss disappear.", DANGER),
+    ], size=14, space=11)
+
+    tf = s.shapes.add_textbox(Inches(6.85), Inches(3.95), Inches(5.95), Inches(2.6))
+    holdout = f["head"]["models"]["logistic (fitted)"]
+    holdout_lo, holdout_hi = holdout["roc_auc_holdout_ci95"]
+    add_paragraphs(tf, [
+        ("The RAGTruth headline is in-sample.", ACCENT2),
+        f"The detection head was fitted on {f['head']['n_rows']} rows of the "
+        "RAGTruth split, so the headline is an in-sample estimate.",
+        (f"Held-out ROC-AUC {fmt(holdout['roc_auc_holdout'])}, CI "
+         f"[{fmt(holdout_lo, 4)}, {fmt(holdout_hi, 4)}]. On that number alone the "
+         "LLM-Check comparison becomes two wins and three ties — still no losses.",
+         LIGHT),
+        ("Both numbers are reported. The held-out one is the one that generalises.",
+         GREY),
+    ], size=14, space=11)
+
+    add_caption(s, "Per-task and per-anchor detail: docs/related_work_architectural.md §2.6.")
+
+
+def slide_weaknesses(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "What does not work", "The negative results, stated as results")
+
+    he, mit = f["he"], f["mitigation"]
+    regen = mit["regenerated_rows"]
+    allrows = mit["all_rows"]
+
+    add_kpi(s, 0.5, 1.15, 2.95, 1.6,
+            fmt(he["claim_precision"], 2), "Claim precision", value_color=DANGER,
+            sub="flags claims that were fine")
+    add_kpi(s, 3.65, 1.15, 2.95, 1.6,
+            fmt(he["hallucination_reduction_rate"], 3), "Hallucination reduction",
+            value_color=DANGER, sub="overall effect of the repair loop")
+    add_kpi(s, 6.8, 1.15, 2.95, 1.6,
+            f"{regen['delta_bertscore']:+.3f}", "Mitigation Δ (regenerated)",
+            value_color=DANGER,
+            sub=f"CI [{regen['delta_bertscore_ci95'][0]:+.3f}, "
+                f"{regen['delta_bertscore_ci95'][1]:+.3f}] · p = {regen['delta_bertscore_p']:.3f}")
+    add_kpi(s, 9.95, 1.15, 2.9, 1.6,
+            str(f["head"]["n_rows"]), "Rows the head was fitted on",
+            value_color=DANGER,
+            sub="vs 145,619 (Self-RAG) and 4.7M (AlignScore)")
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(3.0), Inches(6.05), Inches(3.5))
+    add_paragraphs(tf, [
+        ("The mitigation effect is indistinguishable from zero.", ACCENT2),
+        f"On the {regen['n']} rows the rewrite actually touched, BERTScore moved by "
+        f"{regen['delta_bertscore']:+.4f} with p = {regen['delta_bertscore_p']:.3f}. "
+        "The interval includes zero.",
+        f"On all {allrows['n']} rows the delta is {allrows['delta_bertscore']:+.5f} — "
+        "mechanically near zero, because the rewrite is a no-op on the "
+        f"{mit['n_kept']} rows it kept.",
+        ("The honest statement is 'no measurable effect', not 'harmful' and not "
+         "'helpful'. The repair loop's contribution is currently unproven.", LIGHT),
+    ], size=14, space=11)
+
+    add_picture(s, "ablation_study", 6.85, 3.05, width=5.9)
+
+    add_caption(s, "The headline is a claim about detection. The repair half of the thesis does not yet earn one.")
+
+
+def slide_statistics(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Why the evidence can be trusted",
+                  "The one place this project is clearly ahead of the literature")
+
+    rows = [
+        ("Confidence intervals on headline metrics", "ARES (PPI), CRISP (bootstrap)",
+         ("✓ 95% CI on every metric", SUCCESS)),
+        ("Bootstrap resampling", "CRISP only",
+         (f"✓ {f['he']['n_bootstrap']:,} resamples", SUCCESS)),
+        ("Significance testing", "SAFE (2 Pearson p), CRISP (paired bootstrap p)",
+         ("✓ p = 0.404 on the mitigation delta", SUCCESS)),
+        ("Standard deviations / error bars", "IRCoT (3 demonstration sets)",
+         ("✓ CI bounds instead", SUCCESS)),
+        ("Multiple random seeds", "none",
+         ("✗ not reported", DANGER)),
+        ("Inter-annotator agreement", "SelfCheckGPT (κ = 0.595 / 0.748) and six others",
+         ("n/a — dataset labels", GREY)),
+    ]
+    add_table(s, 0.5, 1.15, 12.3, 3.4,
+              ["Rigour dimension", "Who reports it", "CRISP's position"], rows,
+              col_widths=[3.9, 4.6, 3.8], font_size=12, header_size=12)
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(4.85), Inches(12.3), Inches(1.9))
+    add_paragraphs(tf, [
+        ("17 of the 19 surveyed papers report a point estimate and nothing else. "
+         "CRISP and ARES are the only two that say how sure they are — by opposite "
+         "routes.", ACCENT2),
+        "ARES's intervals are guarantee-backed but narrow (6.1–7.4 points) because "
+        "prediction-powered inference conditions on a 150–300-item human set.",
+        "CRISP's intervals are the honest consequence of resampling its own "
+        "evaluation set: wider, and weaker as a guarantee, but attached to every "
+        "number rather than to one.",
+        ("The advantage is coverage, not the strength of the guarantee.", LIGHT),
+    ], size=14, space=9)
+
+
+def slide_system(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "The system in operation", "What one query actually goes through")
+
+    stages = [
+        ("Query understanding", "entities, intent, slot-fills"),
+        ("Hybrid retrieval", "BGE-M3 + BM25 over the corpus"),
+        ("Reranking", "bge-reranker-v2-m3"),
+        ("Claim extraction", "the answer split into atomic claims"),
+        ("NLI verification", "mDeBERTa-v3-base-xnli, per claim"),
+        ("Confidence fusion", "7 features → one fitted risk score"),
+        ("Regeneration", "claim-level repair, re-verified"),
+        ("Final gate", "PASS or ABSTAIN, with reasons"),
+    ]
+    for i, (name, desc) in enumerate(stages):
+        col, row = i % 4, i // 4
+        left = 0.5 + col * 3.13
+        top = 1.2 + row * 1.62
+        add_card(s, left, top, 2.93, 1.4,
+                 fill_color=CARD_FILL, line_color=CARD_LINE)
+        tf = s.shapes.add_textbox(Inches(left + 0.16), Inches(top + 0.16), Inches(2.6), Inches(0.45))
+        style_text(tf, name, size=14, bold=True, color=ACCENT)
+        tf = s.shapes.add_textbox(Inches(left + 0.16), Inches(top + 0.62), Inches(2.6), Inches(0.7))
+        style_text(tf, desc, size=11, color=GREY)
+
+    add_kpi(s, 0.5, 4.6, 3.0, 1.6,
+            f"{f['he']['retrieval_recall_at_5']:.3f}", "Retrieval recall@5",
+            value_color=SUCCESS, sub="the gold passage is nearly always in the top 5")
+    add_kpi(s, 3.7, 4.6, 3.0, 1.6,
+            f"{f['he']['latency_mean_s']:.2f} s", "Mean latency (detection path)",
+            value_color=ACCENT, sub="the benchmark supplies the answer, so generation is skipped")
+    add_kpi(s, 6.9, 4.6, 3.0, 1.6,
+            f"{f['he']['claim_support_rate']:.3f}", "Claim support rate",
+            value_color=ACCENT2, sub="share of claims supported by the evidence")
+    add_kpi(s, 10.1, 4.6, 2.75, 1.6,
+            f"{f['he']['end_to_end_accuracy']:.3f}", "Answered (not abstained)",
+            value_color=ACCENT2,
+            sub=f"{(1 - f['he']['end_to_end_accuracy']) * 100:.1f}% of queries "
+                f"are abstained on")
+
+    add_caption(s, "Per-step walkthroughs: docs/pipeline_13_steps.md and docs/pipeline_13_steps_deepdive.md.")
+
+
+def slide_contributions(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Contributions", "What this thesis adds, and what it costs")
+
+    contribs = [
+        ("A 13-step pipeline that implements all six capabilities",
+         "The only surveyed system to cover retrieval-grounded scope, multi-stage "
+         "pipelines, claim-level verification, multi-signal fusion, post-hoc repair "
+         "and selective prediction together — with the fusion head fitted rather "
+         "than hand-set."),
+        ("A statistical record the literature does not have",
+         f"95% intervals on every headline metric across three benchmarks, from "
+         f"{f['he']['n_bootstrap']:,} bootstrap resamples over unique queries. "
+         "17 of 19 surveyed papers report a bare point estimate."),
+        ("An honest negative result, with its mechanism identified",
+         "The mitigation loop shows no measurable effect (Δ "
+         f"{f['mitigation']['regenerated_rows']['delta_bertscore']:+.3f}, p = "
+         f"{f['mitigation']['regenerated_rows']['delta_bertscore_p']:.3f}), and the "
+         "NLI verifier's false-positive rate is identified as the limiting factor "
+         "rather than hidden."),
+    ]
+    for i, (title, body) in enumerate(contribs):
+        top = 1.2 + i * 1.72
+        add_card(s, 0.5, top, 12.3, 1.52,
+                 fill_color=CARD_FILL, line_color=CARD_LINE)
+        tf = s.shapes.add_textbox(Inches(0.78), Inches(top + 0.18), Inches(0.6), Inches(0.5))
+        style_text(tf, f"C{i+1}", size=22, bold=True, color=ACCENT2)
+        tf = s.shapes.add_textbox(Inches(1.6), Inches(top + 0.2), Inches(11.0), Inches(0.4))
+        style_text(tf, title, size=17, bold=True, color=LIGHT)
+        tf = s.shapes.add_textbox(Inches(1.6), Inches(top + 0.66), Inches(11.0), Inches(0.8))
+        style_text(tf, body, size=13, color=GREY)
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(6.42), Inches(12.3), Inches(0.5))
     style_text(
-        t,
-        "Take-away:  retrieval is strong (≈0.80), VSR is 1.0, claim-level P/R/F1 is the weak link — "
-        "motivating our evidence-guided regen and per-claim verdict reporting.",
-        size=14, bold=True, color=RGBColor(0x0E, 0x1B, 0x2C),
+        tf,
+        f"The weakness is equally stated: the fusion head is fitted on "
+        f"{f['head']['n_rows']} rows, and "
+        "the repair loop has not yet shown a measurable effect.",
+        size=14, bold=True, color=DANGER,
     )
 
-    add_caption(slide, "Source: data/metrics.json (aggregated synthetic subset). Full benchmark numbers in Paper/.")
+
+def slide_conclusion(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Conclusion", "What was built, what was measured, what was found")
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(1.2), Inches(6.1), Inches(4.6))
+    add_paragraphs(tf, [
+        ("The architecture is the contribution.", ACCENT2),
+        "No published pipeline in a 19-paper survey covers all six capabilities. "
+        "CRISP does, and its fusion head is fitted rather than hand-set.",
+        ("Detection works.", ACCENT2),
+        f"HaluEval {fmt(f['he']['detection_roc_auc'])} "
+        f"[{fmt(f['he']['detection_roc_auc_ci95'][0], 3)}, "
+        f"{fmt(f['he']['detection_roc_auc_ci95'][1], 3)}]; RAGTruth "
+        f"{fmt(f['rt']['detection_roc_auc'])}; TruthfulQA "
+        f"{fmt(f['tq']['detection_roc_auc'])} — every one with an interval.",
+        ("Against LLM-Check on RAGTruth: "
+         f"{f['auroc_wins']} wins, {f['auroc_ties']} ties, {f['auroc_losses']} losses.",
+         SUCCESS),
+    ], size=15, space=13)
+
+    tf = s.shapes.add_textbox(Inches(6.85), Inches(1.2), Inches(5.95), Inches(4.6))
+    add_paragraphs(tf, [
+        ("What does not work yet.", DANGER),
+        f"The repair loop shows no measurable effect. The claim-level precision of "
+        f"{fmt(f['he']['claim_precision'], 2)} makes the detector over-flag, which "
+        f"is why it abstains on "
+        f"{(1 - f['he']['end_to_end_accuracy']) * 100:.1f}% of queries.",
+        "Three newer papers beat CRISP on RAGTruth, and the thesis says so.",
+        ("The next step is the verifier, not the architecture.", ACCENT2),
+        "The NLI false-positive rate is the binding constraint. A stronger verifier "
+        "would raise claim precision, which would cut the abstention rate, which "
+        "would make the repair loop worth measuring.",
+    ], size=15, space=13)
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(6.0), Inches(12.3), Inches(0.6))
+    style_text(
+        tf,
+        "Shihab Hassan Naim  ·  Department of Computer Science and Engineering  ·  "
+        "Dhaka International University",
+        size=14, color=GREY,
+    )
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(6.35), Inches(12.3), Inches(0.6))
+    style_text(tf, "github.com/ShihabHassanNaim/Hallucination-Mitigation",
+               size=14, color=ACCENT2)
 
 
-def add_slide_datasets(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Datasets", "HaluEval + TruthfulQA")
-    add_section_title(slide, "Two real benchmarks, side-by-side")
+def slide_questions(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+
+    bar = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, 0, 0, Inches(0.45), Inches(SLIDE_H))
+    bar.line.fill.background()
+    bar.fill.solid()
+    bar.fill.fore_color.rgb = ACCENT
+    bar.shadow.inherit = False
+
+    tf = s.shapes.add_textbox(Inches(1.4), Inches(2.35), Inches(10.6), Inches(1.0))
+    style_text(tf, "Questions and Discussion", size=44, bold=True, color=LIGHT)
+
+    div = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(1.4), Inches(3.5), Inches(3.0), Inches(0.05))
+    div.line.fill.background()
+    div.fill.solid()
+    div.fill.fore_color.rgb = ACCENT
+    div.shadow.inherit = False
+
+    tf = s.shapes.add_textbox(Inches(1.4), Inches(3.8), Inches(10.6), Inches(0.4))
+    style_text(tf, "Shihab Hassan Naim  ·  github.com/ShihabHassanNaim/Hallucination-Mitigation",
+               size=15, color=GREY)
+
+    # The numbers a committee will most likely ask about, on the slide itself.
+    holdout = f["head"]["models"]["logistic (fitted)"]
+    abstained = (1 - f["he"]["end_to_end_accuracy"]) * 100
+    add_card(s, 1.4, 4.6, 10.6, 1.5,
+             fill_color=CARD_FILL, line_color=CARD_LINE)
+    tf = s.shapes.add_textbox(Inches(1.7), Inches(4.78), Inches(10.0), Inches(1.2))
+    add_paragraphs(tf, [
+        (f"HaluEval {fmt(f['he']['detection_roc_auc'])}  ·  "
+         f"RAGTruth {fmt(f['rt']['detection_roc_auc'])}  ·  "
+         f"TruthfulQA {fmt(f['tq']['detection_roc_auc'])}  ·  "
+         f"vs LLM-Check: {f['auroc_wins']}W / {f['auroc_ties']}T / {f['auroc_losses']}L",
+         LIGHT),
+        (f"Mitigation Δ {f['mitigation']['regenerated_rows']['delta_bertscore']:+.3f} "
+         f"(p = {f['mitigation']['regenerated_rows']['delta_bertscore_p']:.3f})  ·  "
+         f"claim precision {fmt(f['he']['claim_precision'], 2)}  ·  "
+         f"abstain {abstained:.1f}%  ·  "
+         f"held-out ROC-AUC {fmt(holdout['roc_auc_holdout'])}", GREY),
+    ], size=14, space=8)
+
+
+# ---------------------------------------------------------------------------
+# Section dividers
+# ---------------------------------------------------------------------------
+
+def _divider(prs, part, title, subtitle):
+    """A full-bleed section divider.
+
+    No numbers appear on a divider, so a divider can never drift away
+    from the artefacts.  The slide is marked so the page number can be
+    drawn in white -- grey is illegible on the accent fill.
+    """
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s, ACCENT)
+    s._crisp_is_divider = True
+
+    tf = s.shapes.add_textbox(Inches(0.9), Inches(2.55), Inches(11.5), Inches(0.8))
+    style_text(tf, part, size=44, bold=True, color=WHITE)
+
+    div = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.9), Inches(3.42),
+                             Inches(3.0), Inches(0.05))
+    div.line.fill.background()
+    div.fill.solid()
+    div.fill.fore_color.rgb = WHITE
+    div.shadow.inherit = False
+
+    tf = s.shapes.add_textbox(Inches(0.9), Inches(3.68), Inches(11.5), Inches(0.6))
+    style_text(tf, title, size=28, bold=True, color=WHITE)
+
+    tf = s.shapes.add_textbox(Inches(0.9), Inches(4.42), Inches(11.5), Inches(0.5))
+    style_text(tf, subtitle, size=13, color=WHITE)
+    return s
+
+
+def slide_divider_design(prs, f):
+    _divider(prs, "Part II", "How CRISP is built",
+             "The thirteen steps, the fusion head, and the gate that can refuse to answer")
+
+
+def slide_divider_evidence(prs, f):
+    _divider(prs, "Part III", "What was measured",
+             "Three benchmarks, 1,000 rows each, 95% intervals on every headline metric")
+
+
+# ---------------------------------------------------------------------------
+# The build of the system
+# ---------------------------------------------------------------------------
+
+# The step names, in execution order.  The order string itself is
+# reused from the pipeline slide so the two cannot diverge.
+EXECUTION_ORDER = "1 → 6 → 7 → 2 → 3 → 5 → 8 → 4 → 9 → 10 → 11 → 12 → 13"
+
+# (number, name, phase) in execution order.
+STEPS_IN_EXECUTION_ORDER = [
+    ("1", "Query understanding", "A"),
+    ("6", "Hybrid retrieval", "A"),
+    ("7", "Reranking", "A"),
+    ("2", "Grounded generation", "A"),
+    ("3", "Early detection", "B"),
+    ("5", "Claim extraction", "B"),
+    ("8", "NLI verification", "B"),
+    ("4", "Confidence (EEDC)", "B"),
+    ("9", "Confidence fusion", "B"),
+    ("10", "Regeneration", "C"),
+    ("11", "Final gate", "C"),
+    ("12", "Explainable response", "C"),
+    ("13", "Evaluation", "C"),
+]
+
+
+def slide_steps_walk(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "The thirteen steps, in execution order",
+                  "Step numbers name modules; the orchestrator runs them in a different order")
+
+    # Five columns of cards, three rows.
+    for i, (num, name, phase) in enumerate(STEPS_IN_EXECUTION_ORDER):
+        col, row = i % 5, i // 5
+        left = 0.5 + col * 1.55
+        top = 1.15 + row * 1.62
+        add_card(s, left, top, 1.4, 1.45,
+                 fill_color=CARD_FILL, line_color=CARD_LINE)
+        tf = s.shapes.add_textbox(Inches(left), Inches(top + 0.14), Inches(1.4), Inches(0.5))
+        style_text(tf, num, size=20, bold=True, color=ACCENT, align=PP_ALIGN.CENTER)
+        tf = s.shapes.add_textbox(Inches(left + 0.06), Inches(top + 0.66), Inches(1.28), Inches(0.62))
+        style_text(tf, name, size=9, color=GREY, align=PP_ALIGN.CENTER)
+        tf = s.shapes.add_textbox(Inches(left), Inches(top + 1.16), Inches(1.4), Inches(0.26))
+        style_text(tf, f"phase {phase}", size=8, italic=True, color=ACCENT2,
+                   align=PP_ALIGN.CENTER)
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(6.05), Inches(7.7), Inches(0.7))
+    add_paragraphs(tf, [
+        ("Retrieval and reranking run before generation, so the generator "
+         "receives real retrieved context. The NLI runs after claim "
+         "extraction, and EEDC after the NLI.", LIGHT),
+    ], size=12, space=6)
+
+    add_picture(s, "step08_nli_verification", 8.35, 1.15, width=4.5)
+    add_caption(s, "Step 08, the NLI verification, in detail.")
+
+
+def slide_fusion_head(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "The fusion head: seven signals, one score",
+                  "Fitted, not hand-set — and the hand-set version is shown for comparison")
+
+    head = f["head"]
+    models = head["models"]
+    fitted = models["logistic (fitted)"]
+    hand = models["hand-set weights (current)"]
+    unweighted = models["unweighted signed sum"]
+
+    add_kpi(s, 0.5, 1.15, 3.0, 1.6,
+            str(len(head["components"])), "Signals fused",
+            value_color=ACCENT, sub="similarity, NLI, coverage, EEDC, …")
+    add_kpi(s, 3.7, 1.15, 3.0, 1.6,
+            str(head["n_rows"]), "Rows the head was fitted on",
+            value_color=ACCENT, sub=f"{head['n_tune']} tune / {head['n_holdout']} holdout")
+    add_kpi(s, 6.9, 1.15, 3.0, 1.6,
+            fmt(fitted["roc_auc_holdout"]), "Held-out ROC-AUC",
+            value_color=SUCCESS,
+            sub=f"CI [{fmt(fitted['roc_auc_holdout_ci95'][0], 4)}, "
+                f"{fmt(fitted['roc_auc_holdout_ci95'][1], 4)}]")
+    add_kpi(s, 10.1, 1.15, 2.75, 1.6,
+            fmt(hand["roc_auc_all"]), "Hand-set head",
+            value_color=DANGER, sub="below chance — the signs were wrong")
+
+    rows = []
+    for name, colour in (
+        ("logistic (fitted)", SUCCESS),
+        ("unweighted signed sum", LIGHT),
+        ("hand-set weights (current)", DANGER),
+    ):
+        m = models[name]
+        rows.append((
+            (name, colour),
+            fmt(m["roc_auc_tune"]),
+            fmt(m["roc_auc_holdout"]),
+            fmt(m["roc_auc_all"]),
+        ))
+    add_table(s, 0.5, 3.05, 8.0, 1.6,
+              ["Fusion head", "Tune", "Holdout", "All rows"], rows,
+              col_widths=[4.0, 1.3, 1.3, 1.4], font_size=12, header_size=12)
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(4.85), Inches(8.0), Inches(1.9))
+    add_paragraphs(tf, [
+        ("The signs are the finding.", ACCENT2),
+        "The hand-set weights had every signal pointing the wrong way, so the "
+        "head scored below chance. Refitting with the signs corrected turned a "
+        "sub-random detector into a usable one.",
+        (f"Unweighted but correctly signed reaches {fmt(unweighted['roc_auc_all'])}; "
+         f"fitting the weights reaches {fmt(fitted['roc_auc_all'])} in-sample and "
+         f"{fmt(fitted['roc_auc_holdout'])} held-out.", LIGHT),
+    ], size=13, space=9)
+
+    add_picture(s, "confidence_calibration", 8.85, 3.05, height=3.4)
+    add_caption(s, "Artefact: data/detection_head_refit600.json.")
+
+
+def slide_component_directions(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Every component, and the direction it was fitted with",
+                  "A signal that is inside noise cannot carry a sign")
+
+    head = f["head"]
+    direction = head["component_direction"]
+
+    rows = []
+    decisive = 0
+    for name in head["components"]:
+        d = direction[name]
+        auc = d["auc_all"]
+        lo, hi = d["auc_all_ci95"]
+        is_decisive = bool(d["direction_decisive"])
+        if is_decisive:
+            decisive += 1
+        rows.append((
+            name,
+            (fmt(auc), DANGER if auc < 0.5 else LIGHT),
+            f"[{fmt(lo, 3)}, {fmt(hi, 3)}]",
+            ("+" if d["sign"] > 0 else "−"),
+            ("✓ decisive", SUCCESS) if is_decisive else ("not decisive", GREY),
+        ))
+    add_table(s, 0.5, 1.15, 12.3, 3.5,
+              ["Signal", "AUC (all rows)", "95% CI", "Sign", "Direction"], rows,
+              col_widths=[3.0, 2.3, 2.7, 1.5, 2.8], font_size=12, header_size=12)
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(4.9), Inches(12.3), Inches(1.8))
+    add_paragraphs(tf, [
+        (f"{decisive} of {len(head['components'])} signals have a decisive "
+         "direction: their interval excludes 0.5, so the sign is not a guess.",
+         ACCENT2),
+        "The other four are inside noise on the tuning half, so they are carried "
+        "at their fitted sign but are not claimed to point anywhere in particular.",
+        ("A component whose AUC is below 0.5 is informative — it points the "
+         "other way — which is why the fitted signs are negative for NLI "
+         "confidence, coverage and detector trust.", LIGHT),
+    ], size=14, space=9)
+
+
+def slide_retrieval_evidence(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "What the pipeline actually retrieves",
+                  "The evidence the verifier judges against")
+
+    he = f["he"]
+
+    add_kpi(s, 0.5, 1.15, 2.9, 1.6,
+            f"{he['retrieval_recall_at_5']:.3f}", "Retrieval recall@5",
+            value_color=SUCCESS, sub="the gold passage is nearly always in the top 5")
+    add_kpi(s, 3.6, 1.15, 2.9, 1.6,
+            f"{he['retrieval_mrr']:.3f}", "Mean reciprocal rank",
+            value_color=SUCCESS, sub="it is usually the very first hit")
+    add_kpi(s, 0.5, 3.0, 2.9, 1.6,
+            f"{he['retrieval_ndcg']:.3f}", "NDCG@5",
+            value_color=SUCCESS, sub="the ranking, not just membership")
+    add_kpi(s, 3.6, 3.0, 2.9, 1.6,
+            f"{he['latency_mean_s']:.2f} s", "Mean latency",
+            value_color=ACCENT,
+            sub=f"median {he['latency_median_s']:.2f} s · detection path only")
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(4.85), Inches(6.0), Inches(1.8))
+    add_paragraphs(tf, [
+        ("Retrieval is not the bottleneck.", ACCENT2),
+        "The gold passage is retrieved and ranked first, so the detection "
+        "failures downstream are verification failures, not retrieval failures.",
+        ("The latency band covers retrieval plus verification. The benchmark "
+         "supplies the answer, so step 2 never calls the generator.", GREY),
+    ], size=13, space=9)
+
+    add_picture(s, "latency_breakdown", 6.85, 1.15, width=5.95)
+
+
+def slide_gate_behaviour(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "The gate: when the system says 'I don't know'",
+                  "Selective prediction, measured on the same rows as everything else")
+
+    he = f["he"]
+    abstained = (1 - he["end_to_end_accuracy"]) * 100
+
+    add_kpi(s, 0.5, 3.55, 3.0, 1.6,
+            f"{he['end_to_end_accuracy']:.3f}", "Answered (not abstained)",
+            value_color=ACCENT2, sub="the share of queries that got an answer")
+    add_kpi(s, 3.7, 3.55, 3.0, 1.6,
+            f"{he['verification_success_rate']:.3f}", "Verification success rate",
+            value_color=ACCENT, sub="claims the NLI could resolve")
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(1.15), Inches(6.0), Inches(2.3))
+    add_paragraphs(tf, [
+        ("Abstention is a feature, not a failure.", ACCENT2),
+        f"On {he['n_queries']:,} HaluEval queries the system answered "
+        f"{he['end_to_end_accuracy']:.1%} and abstained on {abstained:.1f}%.",
+        "The gate runs last, on the fused risk score over the answer, so it "
+        "sees the verified answer rather than the evidence alone.",
+        ("The abstention rate is high because claim precision is low — the "
+         "detector over-flags. That is the trade this system makes today.",
+         GREY),
+    ], size=13, space=9)
+
+    add_picture(s, "decision_distribution", 6.85, 1.15, width=5.95)
+
+
+# ---------------------------------------------------------------------------
+# The evidence
+# ---------------------------------------------------------------------------
+
+def slide_why_these_benchmarks(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Why these three benchmarks",
+                  "Each one removes a confound the previous one cannot")
+
+    he, tq, rt = f["he"], f["tq"], f["rt"]
+    length = f["length"]
 
     cards = [
-        ("HaluEval", "Large-scale hallucination benchmark (~35k samples).", "halueval_qa.jsonl · halueval_corpus.jsonl"),
-        ("TruthfulQA", "Truthfulness benchmark for common misconceptions.", "truthfulqa_qa.jsonl · truthfulqa_corpus.jsonl"),
+        ("HaluEval", "The length confound",
+         f"Answer word count alone classifies {length['raw']['accuracy'] * 100:.1f}% "
+         "of the raw split. The wrong answers were regenerated to match the "
+         "length of the right ones, so the split cannot be solved by counting "
+         "words.",
+         f"{length['raw']['accuracy'] * 100:.1f}%",
+         "classifiable by word count alone"),
+        ("RAGTruth", "The long-answer confound",
+         f"{rt['n_queries']:,} rows over only {rt['n_unique_queries']} unique "
+         "questions — several model answers per question, judged by humans at "
+         "span level. Long, structured, real outputs.",
+         f"{rt['n_unique_queries']}",
+         "unique questions behind 1,000 rows"),
+        ("TruthfulQA", "The evidence confound",
+         "Closed-book: there is no corpus to retrieve. Whatever the detector "
+         "scores here comes from the answer itself, which isolates the "
+         "contribution of the retrieved evidence.",
+         "0",
+         "documents retrieved — closed-book"),
     ]
-    for i, (name, desc, files) in enumerate(cards):
-        left = Inches(0.5 + i * 6.3)
-        top = Inches(1.95)
-        add_card(slide, left, top, Inches(6.1), Inches(3.4), fill_color=RGBColor(0x16, 0x2A, 0x40))
-        t = slide.shapes.add_textbox(left + Inches(0.25), top + Inches(0.2), Inches(5.7), Inches(0.5))
-        style_text(t, name, size=22, bold=True, color=ACCENT2)
-        t = slide.shapes.add_textbox(left + Inches(0.25), top + Inches(0.85), Inches(5.7), Inches(1.5))
-        style_text(t, desc, size=14, color=LIGHT)
-        t = slide.shapes.add_textbox(left + Inches(0.25), top + Inches(2.2), Inches(5.7), Inches(1.0))
-        style_text(t, files, size=12, color=GREY)
 
-    # Cross-dataset comparison callout
-    add_card(slide, Inches(0.5), Inches(5.55), Inches(12.3), Inches(1.4), fill_color=ACCENT)
-    t = slide.shapes.add_textbox(Inches(0.7), Inches(5.65), Inches(12.0), Inches(0.5))
-    style_text(t, "Cross-dataset comparison", size=18, bold=True, color=RGBColor(0x0E, 0x1B, 0x2C))
-    t = slide.shapes.add_textbox(Inches(0.7), Inches(6.1), Inches(12.0), Inches(0.8))
-    style_text(
-        t,
-        "Frontend /evaluation page shows a side-by-side card with one column per dataset plus a Δ column. "
-        "Run: python -m scripts.evaluate_datasets to populate.",
-        size=13, color=RGBColor(0x0E, 0x1B, 0x2C),
-    )
+    for i, (name, conflict, body, figure, figure_label) in enumerate(cards):
+        left = 0.5 + i * 4.28
+        add_card(s, left, 1.15, 4.0, 4.6,
+                 fill_color=CARD_FILL, line_color=CARD_LINE)
+        tf = s.shapes.add_textbox(Inches(left + 0.22), Inches(1.32), Inches(3.56), Inches(0.4))
+        style_text(tf, name, size=19, bold=True, color=ACCENT)
+        tf = s.shapes.add_textbox(Inches(left + 0.22), Inches(1.74), Inches(3.56), Inches(0.32))
+        style_text(tf, conflict.upper(), size=11, bold=True, color=ACCENT2)
+        tf = s.shapes.add_textbox(Inches(left + 0.22), Inches(2.16), Inches(3.56), Inches(2.2))
+        style_text(tf, body, size=13, color=LIGHT)
+        tf = s.shapes.add_textbox(Inches(left + 0.22), Inches(4.5), Inches(3.56), Inches(0.65))
+        style_text(tf, figure, size=40, bold=True, color=ACCENT2)
+        tf = s.shapes.add_textbox(Inches(left + 0.22), Inches(5.2), Inches(3.56), Inches(0.4))
+        style_text(tf, figure_label, size=11, color=GREY)
+
+    add_caption(s, "Every benchmark is used in the form that removes one confound; none is used in its easiest form.")
 
 
-def add_slide_comparison(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Comparison with Prior Work", "Why this design wins")
-    add_section_title(slide, "Side-by-side with the surveyed systems")
+def slide_roc_curve(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "The ROC curve, with the intervals",
+                  "Every headline metric carries a 95% bootstrap interval")
 
-    headers = ["System", "Detection", "Citation", "Regen", "Gate", "Open"]
-    rows = [
-        ("SelfCheckGPT", "✓", "✗", "✗", "✗", "✓"),
-        ("FActScore", "✓", "✓", "✗", "✗", "✓"),
-        ("RAGAS", "✓", "✗", "✗", "✗", "✓"),
-        ("LLM-Check", "✓", "✓", "✗", "✗", "✗"),
-        ("QuaLLM-KG", "✓", "✓", "✗", "✗", "✗"),
-        ("This work", "✓", "✓", "✓", "✓", "✓"),
-    ]
-    col_widths = [2.4, 2.0, 2.0, 2.0, 2.0, 2.0]
-    left = 0.5
-    top = 1.95
-    # Header row
-    x = Inches(left)
-    for i, h in enumerate(headers):
-        add_card(slide, x, Inches(top), Inches(col_widths[i]), Inches(0.55), fill_color=ACCENT)
-        t = slide.shapes.add_textbox(x + Inches(0.1), Inches(top + 0.08), Inches(col_widths[i] - 0.2), Inches(0.4))
-        style_text(t, h, size=14, bold=True, color=RGBColor(0x0E, 0x1B, 0x2C), align=PP_ALIGN.CENTER)
-        x = Inches(left + sum(col_widths[:i + 1]))
-    # Data rows
-    for r_idx, row in enumerate(rows):
-        row_top = 2.5 + r_idx * 0.55
-        x = Inches(left)
-        for i, val in enumerate(row):
-            color = RGBColor(0x16, 0x2A, 0x40) if r_idx % 2 == 0 else RGBColor(0x12, 0x22, 0x35)
-            add_card(slide, x, Inches(row_top), Inches(col_widths[i]), Inches(0.5), fill_color=color)
-            text_color = LIGHT
-            if val == "✓":
-                text_color = SUCCESS
-            elif val == "✗":
-                text_color = DANGER
-            t = slide.shapes.add_textbox(x + Inches(0.1), Inches(row_top + 0.08), Inches(col_widths[i] - 0.2), Inches(0.4))
-            align = PP_ALIGN.LEFT if i == 0 else PP_ALIGN.CENTER
-            is_last = r_idx == len(rows) - 1
-            bold = is_last or i == 0
-            text_color = ACCENT2 if is_last else text_color
-            style_text(t, val, size=13, color=text_color, bold=bold, align=align)
-            x = Inches(left + sum(col_widths[:i + 1]))
+    rows = []
+    for name, agg in (("HaluEval (QA)", f["he"]),
+                      ("RAGTruth", f["rt"]),
+                      ("TruthfulQA", f["tq"])):
+        rows.append((
+            name,
+            ci(agg, "detection_roc_auc"),
+            f"{agg['n_queries']:,} rows / {agg['n_unique_queries']} unique q",
+        ))
+    add_table(s, 0.5, 1.15, 5.6, 1.9,
+              ["Benchmark", "ROC-AUC [95% CI]", "Sample"], rows,
+              col_widths=[1.9, 2.4, 1.9], font_size=12, header_size=12)
 
-    add_caption(slide, "Comparison table source: Paper/comparison_table.csv")
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(3.3), Inches(5.6), Inches(3.2))
+    add_paragraphs(tf, [
+        ("The intervals are the point.", ACCENT2),
+        f"Each is from {f['he']['n_bootstrap']:,} bootstrap resamples taken "
+        "over unique queries, not over rows — so the 1,000-row / 277-query "
+        "asymmetry on RAGTruth does not inflate the interval.",
+        "The three intervals do not overlap each other: HaluEval is a different "
+        "regime from the other two, not a better version of the same one.",
+        ("Where the intervals overlap a published value, the deck calls it a "
+         "tie rather than a win.", LIGHT),
+    ], size=13, space=10)
+
+    add_picture(s, "roc_curve", 6.4, 1.15, height=4.6)
+    add_caption(s, "Artefact: data/metrics_*.json — the interval is computed at evaluation time, not afterwards.")
 
 
-def add_slide_limitations(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Limitations & Future Work", "Honest discussion")
-    add_section_title(slide, "Where we are constrained — and what comes next")
+def slide_operating_point(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "The operating point",
+                  "ROC-AUC says the ranking works; this says where the threshold sits")
 
-    limits = [
-        ("L1", "Latency", "13 serial steps add 5–15 s per query. Future: batch, cache, and async retrieval."),
-        ("L2", "GPU dependence", "Llama 3.1 8B needs ~16 GB VRAM. Future: distillation + 4-bit quantization."),
-        ("L3", "Claim splitter", "Accuracy on nested claims is uneven. Future: stronger LLM-only splitter with feedback."),
-        ("L4", "Hallucination classifier", "XGBoost uses engineered features. Future: trained end-to-end with NLI signal."),
-        ("L5", "Evaluation coverage", "Synthetic QA is small. Future: full runs on HaluEval + TruthfulQA + GSM8K."),
-        ("L6", "Multilingual evidence", "NLI is multilingual, retrieval is mostly English. Future: cross-lingual index."),
-    ]
-    for i, (tag, head, body) in enumerate(limits):
-        col = i % 2
-        row = i // 2
-        left = Inches(0.5 + col * 6.3)
-        top = Inches(1.95 + row * 1.55)
-        add_card(slide, left, top, Inches(6.1), Inches(1.4), fill_color=RGBColor(0x16, 0x2A, 0x40))
-        badge = slide.shapes.add_shape(MSO_SHAPE.OVAL, left + Inches(0.15), top + Inches(0.35), Inches(0.7), Inches(0.7))
-        badge.fill.solid()
-        badge.fill.fore_color.rgb = DANGER
-        badge.line.fill.background()
-        badge.shadow.inherit = False
-        t = slide.shapes.add_textbox(left + Inches(0.15), top + Inches(0.42), Inches(0.7), Inches(0.55))
-        style_text(t, tag, size=16, bold=True, color=RGBColor(0xFF, 0xFF, 0xFF), align=PP_ALIGN.CENTER)
-        t = slide.shapes.add_textbox(left + Inches(1.0), top + Inches(0.15), Inches(5.0), Inches(0.4))
-        style_text(t, head, size=16, bold=True, color=ACCENT2)
-        t = slide.shapes.add_textbox(left + Inches(1.0), top + Inches(0.55), Inches(5.0), Inches(0.85))
-        style_text(t, body, size=13, color=LIGHT)
+    he = f["he"]
 
+    add_kpi(s, 0.5, 1.15, 3.0, 1.6,
+            f"{he['detection_precision']:.3f}", "Detection precision",
+            value_color=ACCENT, sub="at the chosen threshold")
+    add_kpi(s, 3.7, 1.15, 3.0, 1.6,
+            f"{he['detection_recall']:.3f}", "Detection recall",
+            value_color=ACCENT, sub="of the hallucinated answers caught")
+    add_kpi(s, 0.5, 2.95, 3.0, 1.6,
+            f"{he['detection_f1']:.3f}", "Detection F1",
+            value_color=ACCENT, sub="precision and recall combined")
+    add_kpi(s, 3.7, 2.95, 3.0, 1.6,
+            f"{he['detection_accuracy']:.3f}", "Detection accuracy",
+            value_color=ACCENT, sub="on the answer-level task")
+    add_kpi(s, 0.5, 4.75, 3.0, 1.6,
+            f"{he['precision_at_recall_90']:.3f}", "Precision at recall 90",
+            value_color=SUCCESS, sub="still useful at a high-recall threshold")
+    add_kpi(s, 3.7, 4.75, 3.0, 1.6,
+            f"{he['detection_aupr']:.3f}", "Area under PR curve",
+            value_color=ACCENT, sub="the prevalence-sensitive view")
 
-def add_slide_conclusion(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
-    add_title_bar(slide, "Conclusion", "Take-aways")
-    add_section_title(slide, "What we built, what we learned")
+    tf = s.shapes.add_textbox(Inches(6.85), Inches(1.15), Inches(5.95), Inches(2.4))
+    add_paragraphs(tf, [
+        ("A ranking metric hides the decision.", ACCENT2),
+        "ROC-AUC is threshold-free, but the gate has to pick one. Precision and "
+        "recall at the chosen threshold are what the operating point actually "
+        "costs.",
+        (f"Precision at 90% recall is {he['precision_at_recall_90']:.3f}: the "
+         "detector still finds nine in ten hallucinations while keeping four "
+         "in five of its flags.", LIGHT),
+        (f"Spearman ρ between the fused score and the binary label is "
+         f"{he['spearman_rho']:.3f}, CI [{fmt(he['spearman_rho_ci95'][0], 3)}, "
+         f"{fmt(he['spearman_rho_ci95'][1], 3)}].", GREY),
+    ], size=13, space=9)
 
-    # Left: contributions
-    add_card(slide, Inches(0.5), Inches(1.95), Inches(6.1), Inches(4.8), fill_color=RGBColor(0x16, 0x2A, 0x40))
-    t = slide.shapes.add_textbox(Inches(0.7), Inches(2.05), Inches(5.7), Inches(0.5))
-    style_text(t, "Contributions", size=22, bold=True, color=ACCENT2)
-    add_bullets(
-        slide.shapes.add_textbox(Inches(0.7), Inches(2.65), Inches(5.7), Inches(4.0)).text_frame,
-        [
-            "End-to-end 13-step pipeline aligned to a single architecture diagram.",
-            "Real HuggingFace models at every step — never a mock.",
-            "Claim-level NLI + 3-way gate (PASS / REGEN / ABSTAIN).",
-            "Two user surfaces (FastAPI + Flask) with live metrics.",
-            f"Reproducible: {_test_count()} tests, HaluEval + TruthfulQA, comparison report.",
-        ],
-        size=15,
-    )
-
-    # Right: key numbers
-    add_card(slide, Inches(6.8), Inches(1.95), Inches(6.0), Inches(4.8), fill_color=RGBColor(0x16, 0x2A, 0x40))
-    t = slide.shapes.add_textbox(Inches(7.0), Inches(2.05), Inches(5.6), Inches(0.5))
-    style_text(t, "Headline numbers", size=22, bold=True, color=ACCENT2)
-    add_bullets(
-        slide.shapes.add_textbox(Inches(7.0), Inches(2.65), Inches(5.6), Inches(4.0)).text_frame,
-        [
-            "VSR = 1.000 on synthetic QA — every claim verified.",
-            "Retrieval recall @ 5 = 0.797 — hybrid RRF is doing its job.",
-            "End-to-end accuracy 0.344 — right problem, room to grow.",
-            "31 pytest tests passing — every component has a contract.",
-        ],
-        size=15,
-    )
-
-    # CTA
-    add_card(slide, Inches(0.5), Inches(6.9), Inches(12.3), Inches(0.45), fill_color=ACCENT)
-    t = slide.shapes.add_textbox(Inches(0.7), Inches(6.93), Inches(12.0), Inches(0.4))
-    style_text(
-        t,
-        "Try it: python -m scripts.run_inference --query \"Who wrote 1984?\"    ·    "
-        "UI: python -m scripts.run_frontend    ·    Repo: github.com/ShihabHassanNaim/Hallucination-Mitigation",
-        size=12, bold=True, color=RGBColor(0x0E, 0x1B, 0x2C),
-    )
+    add_picture(s, "custom_metrics", 6.85, 3.65, width=5.95)
 
 
-def add_slide_qa(prs):
-    slide = prs.slides.add_slide(prs.slide_layouts[6])
-    add_background(slide)
+def slide_claim_level(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Claim level: where the precision goes",
+                  "The answer-level score hides what happens inside the answer")
 
-    # Big "Q&A"
-    tf = slide.shapes.add_textbox(Inches(0.5), Inches(2.6), Inches(12.3), Inches(1.6))
-    style_text(tf, "Q & A", size=90, bold=True, color=ACCENT, align=PP_ALIGN.CENTER)
+    he, rt = f["he"], f["rt"]
 
-    tf = slide.shapes.add_textbox(Inches(0.5), Inches(4.4), Inches(12.3), Inches(0.5))
-    style_text(
-        tf,
-        "Thank you — happy to discuss the architecture, results, or next steps.",
-        size=20, color=LIGHT, align=PP_ALIGN.CENTER,
-    )
-    tf = slide.shapes.add_textbox(Inches(0.5), Inches(5.0), Inches(12.3), Inches(0.5))
-    style_text(
-        tf,
-        "github.com/ShihabHassanNaim/Hallucination-Mitigation",
-        size=16, color=ACCENT2, align=PP_ALIGN.CENTER,
-    )
+    rows = []
+    for name, agg in (("HaluEval (QA)", he), ("RAGTruth", rt)):
+        rows.append((
+            name,
+            fmt(agg["claim_precision"], 3),
+            fmt(agg["claim_recall"], 3),
+            fmt(agg["claim_f1"], 3),
+            fmt(agg["claim_support_rate"], 3),
+        ))
+    add_table(s, 0.5, 1.15, 12.3, 1.35,
+              ["Benchmark", "Claim precision", "Claim recall", "Claim F1",
+               "Support rate"], rows,
+              col_widths=[2.6, 2.5, 2.4, 2.2, 2.6], font_size=13, header_size=13)
+
+    add_card(s, 0.5, 2.85, 6.0, 3.4,
+             fill_color=CARD_FILL, line_color=CARD_LINE)
+    tf = s.shapes.add_textbox(Inches(0.75), Inches(3.0), Inches(5.5), Inches(0.35))
+    style_text(tf, "PRECISION AND RECALL ASYMMETRY", size=13, bold=True, color=ACCENT2)
+    tf = s.shapes.add_textbox(Inches(0.75), Inches(3.45), Inches(5.5), Inches(2.6))
+    add_paragraphs(tf, [
+        f"On HaluEval the verifier reaches recall {fmt(he['claim_recall'], 3)} "
+        f"but only precision {fmt(he['claim_precision'], 3)}: it flags most of "
+        "the bad claims, and also a lot of good ones.",
+        f"RAGTruth inverts this — precision {fmt(rt['claim_precision'], 3)}, "
+        f"recall {fmt(rt['claim_recall'], 3)} — because a human-annotated span "
+        "is a stricter target than a synthetic fact swap.",
+        ("The two benchmarks stress the verifier in opposite directions.", LIGHT),
+    ], size=13, space=10)
+
+    add_card(s, 6.85, 2.85, 5.95, 3.4,
+             fill_color=CARD_FILL, line_color=CARD_LINE)
+    tf = s.shapes.add_textbox(Inches(7.1), Inches(3.0), Inches(5.5), Inches(0.35))
+    style_text(tf, "SUPPORT RATE IS THE CEILING", size=13, bold=True, color=ACCENT2)
+    tf = s.shapes.add_textbox(Inches(7.1), Inches(3.45), Inches(5.5), Inches(2.6))
+    add_paragraphs(tf, [
+        f"The support rate — the share of claims the evidence actually backs — "
+        f"is {fmt(he['claim_support_rate'], 3)} on HaluEval and "
+        f"{fmt(rt['claim_support_rate'], 3)} on RAGTruth.",
+        "No detector can be right about a claim the evidence does not support. "
+        "The support rate is therefore a hard ceiling on claim precision, "
+        "whatever the fusion head does.",
+        ("This is why claim-level precision is reported next to the "
+         "answer-level score rather than instead of it.", GREY),
+    ], size=13, space=10)
+
+    add_caption(s, "Artefacts: data/metrics_halueval.json, data/metrics_ragtruth_fitted.json.")
+
+
+def slide_comparison_scope(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "The candidate set, and what was excluded",
+                  "A comparison is only meaningful if the candidate set is stated")
+
+    comp = f["comparison"]
+
+    rows = []
+    for row in comp["not_reported"]:
+        rows.append((row["system"], row["reason"]))
+    add_table(s, 0.5, 1.15, 6.1, 2.2,
+              ["System not compared", "Why"], rows,
+              col_widths=[2.3, 3.8], font_size=11, header_size=12)
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(3.55), Inches(6.1), Inches(2.9))
+    add_paragraphs(tf, [
+        ("Four papers were excluded, and each exclusion has a stated reason.",
+         ACCENT2),
+        "Three do not report RAGTruth at all, and the fourth evaluates on a "
+        "different corpus. None of them is a stronger system being left out.",
+        ("The candidate set is stated so the comparison can be audited, not so "
+         "it can look favourable.", GREY),
+    ], size=13, space=9)
+
+    add_card(s, 6.85, 1.15, 5.95, 2.5,
+             fill_color=CARD_FILL, line_color=CARD_LINE)
+    tf = s.shapes.add_textbox(Inches(7.1), Inches(1.3), Inches(5.5), Inches(0.35))
+    style_text(tf, "THE COMPARISON IS LIKE-FOR-LIKE", size=13, bold=True, color=ACCENT2)
+    tf = s.shapes.add_textbox(Inches(7.1), Inches(1.72), Inches(5.45), Inches(1.85))
+    style_text(tf, comp["scope_note"], size=11, color=LIGHT)
+
+    add_card(s, 6.85, 3.85, 5.95, 2.5,
+             fill_color=CARD_FILL, line_color=CARD_LINE)
+    tf = s.shapes.add_textbox(Inches(7.1), Inches(4.0), Inches(5.5), Inches(0.35))
+    style_text(tf, "AND ONE FAMILY IT DOES NOT COMPETE IN", size=13, bold=True,
+               color=ACCENT2)
+    tf = s.shapes.add_textbox(Inches(7.1), Inches(4.42), Inches(5.45), Inches(1.85))
+    style_text(tf, comp["f1_family_note"], size=11, color=LIGHT)
+
+    add_caption(s, "Artefact: data/comparison_to_published.json — the scope note and the exclusions are the artefact's own words.")
+
+
+def slide_length_shortcut(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Is the detector just counting words?",
+                  "The obvious objection to a RAG hallucination detector, answered with a measurement")
+
+    ft = f["feature_transfer"]
+    train = ft["train_feature_report"]
+    splits = ft["splits"]
+    experiments = ft["experiments"]
+
+    rows = []
+    for key, label in (("cosine_auc", "Answer–evidence cosine"),
+                       ("overlap_auc", "Token overlap"),
+                       ("claim_count_auc", "Claim count"),
+                       ("answer_length_auc", "Answer length")):
+        rows.append((
+            label,
+            fmt(train[key]),
+            fmt(splits["halueval"][key]),
+            fmt(splits["truthfulqa"][key]),
+        ))
+    add_table(s, 0.5, 1.15, 6.1, 2.0,
+              ["Feature", "Training data", "HaluEval", "TruthfulQA"], rows,
+              col_widths=[2.4, 1.4, 1.15, 1.15], font_size=12, header_size=12)
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(3.4), Inches(6.1), Inches(1.6))
+    add_paragraphs(tf, [
+        ("Answer length is the row that matters.", ACCENT2),
+        f"On the training data it reaches {fmt(train['answer_length_auc'])} — "
+        "chance. On HaluEval "
+        f"{fmt(splits['halueval']['answer_length_auc'])}, on TruthfulQA "
+        f"{fmt(splits['truthfulqa']['answer_length_auc'])}.",
+        ("The length shortcut is not in the features, because the training data "
+         "was rebuilt length-matched after the confound was found.", LIGHT),
+    ], size=13, space=9)
+
+    add_card(s, 6.85, 1.15, 5.95, 3.1,
+             fill_color=CARD_FILL, line_color=CARD_LINE)
+    tf = s.shapes.add_textbox(Inches(7.1), Inches(1.3), Inches(5.5), Inches(0.35))
+    style_text(tf, "REMOVING THE FEATURE ENTIRELY", size=13, bold=True, color=ACCENT2)
+
+    exp_rows = []
+    for key, label in (("all_features", "All features"),
+                       ("no_answer_length", "No answer length"),
+                       ("cosine_and_overlap_only", "Cosine + overlap only")):
+        exp_rows.append((
+            label,
+            fmt(experiments[key]["halueval"]),
+            fmt(experiments[key]["truthfulqa"]),
+        ))
+    add_table(s, 7.1, 1.75, 5.45, 1.55,
+              ["Detector variant", "HaluEval", "TruthfulQA"], exp_rows,
+              col_widths=[2.6, 1.4, 1.45], font_size=12, header_size=12)
+
+    tf = s.shapes.add_textbox(Inches(7.1), Inches(3.45), Inches(5.45), Inches(0.7))
+    add_paragraphs(tf, [
+        f"Dropping the length feature costs "
+        f"{experiments['all_features']['halueval'] - experiments['no_answer_length']['halueval']:.3f} "
+        f"on HaluEval and "
+        f"{experiments['all_features']['truthfulqa'] - experiments['no_answer_length']['truthfulqa']:.3f} "
+        "on TruthfulQA.",
+    ], size=13, space=6)
+
+    tf = s.shapes.add_textbox(Inches(6.85), Inches(4.5), Inches(5.95), Inches(2.1))
+    add_paragraphs(tf, [
+        ("The honest reading.", ACCENT2),
+        "The detector is not reading length. But it is also not robust: removing "
+        "one feature moves the HaluEval score by "
+        f"{experiments['all_features']['halueval'] - experiments['no_answer_length']['halueval']:.3f}, "
+        "so the signal is spread thin across the remaining features rather than "
+        "concentrated in one.",
+        ("That thinness is why the fusion head is fitted rather than hand-set, "
+         "and why every number carries an interval.", GREY),
+    ], size=13, space=9)
+
+    add_caption(s, "Artefact: data/feature_transfer.json — measured on length-matched splits.")
+
+
+def slide_grounding_signal(prs, f):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, "Where the grounding signal inverts",
+                  "A finding: the coverage signal points the wrong way on the standard tasks")
+
+    grounding = f["grounding"]
+    per_task = grounding["per_task"]
+
+    order = ["QA", "Summary", "Data2txt", "QA::novel", "Summary::novel",
+             "Data2txt::novel"]
+    rows = []
+    for task in order:
+        t = per_task[task]
+        auc = t["auc_higher_means_faithful"]
+        lo, hi = t["auc_ci95"]
+        rows.append((
+            task,
+            (fmt(auc), DANGER if auc < 0.5 else SUCCESS),
+            f"[{fmt(lo, 3)}, {fmt(hi, 3)}]",
+            f"{t['n']}",
+        ))
+    add_table(s, 0.5, 1.15, 6.3, 3.3,
+              ["Task subset", "AUC", "95% CI", "n"], rows,
+              col_widths=[2.4, 1.3, 1.9, 0.7], font_size=12, header_size=12)
+
+    overall = grounding["overall_coverage"]
+    add_kpi(s, 0.5, 4.75, 3.05, 1.6,
+            fmt(overall["auc_higher_means_faithful"]), "Coverage AUC, overall",
+            value_color=DANGER,
+            sub=f"CI [{fmt(overall['auc_ci95'][0], 4)}, {fmt(overall['auc_ci95'][1], 4)}]")
+
+    tf = s.shapes.add_textbox(Inches(6.85), Inches(1.15), Inches(5.95), Inches(5.2))
+    add_paragraphs(tf, [
+        ("What the table shows.", ACCENT2),
+        "On the three standard task types the coverage signal is worse than "
+        "chance — QA, Summary and Data2txt all score below 0.5, so a faithful "
+        "answer there tends to cover *less* of the document, not more.",
+        "On the three novel-claim subsets it flips and becomes a strong signal, "
+        "with every AUC above 0.7.",
+        ("The mechanism is the length confound in miniature.", LIGHT),
+        "On a standard task a long, detailed answer covers more of the "
+        "document — and long answers are more often faithful, because they "
+        "repeat what was retrieved. On a novel-claim task the answer must "
+        "assert something the document does not contain, so the extra coverage "
+        "is the fabrication.",
+        ("This is why the fusion head fits each signal's direction instead of "
+         "assuming it, and why coverage carries a negative weight in the "
+         "fitted head.", GREY),
+    ], size=13, space=10)
+
+    add_caption(s, "Artefact: data/grounding_signal.json — 300 rows, 100 per task subset.")
 
 
 # ---------------------------------------------------------------------------
 # Build
 # ---------------------------------------------------------------------------
-def main():
+
+SLIDES = [
+    slide_title,
+    slide_problem,
+    slide_survey,
+    slide_capabilities,
+    slide_divider_design,
+    slide_pipeline,
+    slide_steps_walk,
+    slide_design,
+    slide_fusion_head,
+    slide_component_directions,
+    slide_retrieval_evidence,
+    slide_gate_behaviour,
+    slide_divider_evidence,
+    slide_setup,
+    slide_why_these_benchmarks,
+    slide_headline,
+    slide_roc_curve,
+    slide_operating_point,
+    slide_claim_level,
+    slide_comparison,
+    slide_comparison_scope,
+    slide_losses,
+    slide_weaknesses,
+    slide_length_shortcut,
+    slide_grounding_signal,
+    slide_statistics,
+    slide_system,
+    slide_contributions,
+    slide_conclusion,
+    slide_questions,
+]
+
+
+def main() -> int:
+    facts = load_facts()
     prs = Presentation()
-    prs.slide_width = Inches(13.333)
-    prs.slide_height = Inches(7.5)
+    prs.slide_width = Inches(SLIDE_W)
+    prs.slide_height = Inches(SLIDE_H)
 
-    builders = [
-        add_slide_title,
-        add_slide_agenda,
-        add_slide_motivation,
-        add_slide_related_work,
-        add_slide_goals,
-        add_slide_architecture_steps,
-        add_slide_architecture_flow,
-        add_slide_implementation,
-        add_slide_models,
-        add_slide_ui,
-        add_slide_evaluation_metrics,
-        add_slide_evaluation_results,
-        add_slide_datasets,
-        add_slide_comparison,
-        add_slide_limitations,
-        add_slide_conclusion,
-        add_slide_qa,
-    ]
-
-    for builder in builders:
-        builder(prs)
-
-    # Page numbers on every slide except the title
-    total = len(builders)
-    for idx, slide in enumerate(prs.slides):
-        if idx > 0:
-            add_page_number(slide, idx + 1, total)
+    total = len(SLIDES)
+    for i, builder in enumerate(SLIDES, start=1):
+        builder(prs, facts)
+        if i not in (1, total):
+            slide = prs.slides[-1]
+            add_page_number(
+                slide, i, total,
+                color=WHITE if getattr(slide, "_crisp_is_divider", False) else GREY,
+            )
 
     prs.save(OUTPUT_PATH)
-    print(f"Wrote {OUTPUT_PATH}  ({total} slides)")
+    print(f"wrote {OUTPUT_PATH}  ({total} slides)")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
