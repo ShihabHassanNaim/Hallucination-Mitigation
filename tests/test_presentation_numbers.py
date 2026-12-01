@@ -669,3 +669,89 @@ def test_the_deck_has_at_least_thirty_slides(deck_slide_count):
     assert deck_slide_count >= 30, (
         f"the deck has {deck_slide_count} slides; at least 30 are required"
     )
+
+
+# ---------------------------------------------------------------------------
+# the per-step detail slides
+# ---------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def deck_slide_texts() -> list[str]:
+    """The text of each slide, in order."""
+    if not DECK.exists():
+        pytest.skip(f"the deck has not been built at {DECK}")
+    from pptx import Presentation
+
+    prs = Presentation(str(DECK))
+    slides: list[str] = []
+    for slide in prs.slides:
+        chunks: list[str] = []
+        for shape in slide.shapes:
+            if shape.has_text_frame:
+                chunks.append(shape.text_frame.text)
+            if getattr(shape, "has_table", False) and shape.has_table:
+                for row in shape.table.rows:
+                    for cell in row.cells:
+                        chunks.append(cell.text)
+        slides.append("\n".join(chunks))
+    return slides
+
+
+def test_every_step_has_its_own_slide(deck_slide_texts):
+    """Each of the thirteen steps gets a slide titled "Step N —".
+
+    The deck's structure is the pipeline's structure, so a step that
+    loses its slide is a step the defence no longer walks through.
+    """
+    for number in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
+                   "11", "12", "13"):
+        assert any(re.search(rf"Step {number}\s*[—–-]", text)
+                   for text in deck_slide_texts), (
+            f"there is no slide for step {number}"
+        )
+
+
+def test_the_step_slides_are_in_execution_order(deck_slide_texts):
+    """The step slides appear in the order the pipeline runs them.
+
+    The step numbers are module names, not the run order, so the deck
+    must present them as 1, 6, 7, 2, ... -- the order the orchestrator
+    uses -- not 1, 2, 3, ...
+    """
+    order = ["1", "6", "7", "2", "3", "5", "8", "4", "9", "10", "11", "12", "13"]
+    found: list[str] = []
+    for text in deck_slide_texts:
+        m = re.search(r"Step (\d+)\s*[—–-]", text)
+        if m:
+            found.append(m.group(1))
+    assert found == order, (
+        f"the step slides run {found}, but the pipeline runs {order}"
+    )
+
+
+def test_each_step_slide_carries_a_figure(deck_slide_texts):
+    """Every step slide but the gate's carries a picture.
+
+    The gate's decision logic is drawn natively, because the figure that
+    ships with it is a wide strip whose text is unreadable at slide
+    scale; the rest use the step's own diagram.
+    """
+    from pptx import Presentation
+
+    prs = Presentation(str(DECK))
+    for slide in prs.slides:
+        title = next((sh.text_frame.text for sh in slide.shapes
+                      if sh.has_text_frame and re.match(r"Step \d+\s*[—–-]",
+                                                        sh.text_frame.text.strip())), None)
+        if title is None:
+            continue
+        number = re.match(r"Step (\d+)", title).group(1)
+        pictures = [sh for sh in slide.shapes if sh.shape_type == 13]
+        if number == "11":
+            # The gate tree is native shapes, so it has no picture --
+            # but it must still have drawn boxes.
+            assert len(slide.shapes) > 5, (
+                "the gate slide has no drawn decision tree"
+            )
+        else:
+            assert pictures, f"step {number}'s slide carries no diagram"

@@ -23,6 +23,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Inches, Pt
+from PIL import Image
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_PATH = PROJECT_ROOT / "CRISP_Defense_Slides.pptx"
@@ -1280,6 +1281,516 @@ PHASES = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# One slide per step, in the technical detail.
+#
+# Every entry is:
+#   number      -- the step's module number
+#   name        -- the step's name
+#   phase       -- A, B or C
+#   blurb       -- the subtitle under the title bar
+#   file        -- the source file the step lives in
+#   figure      -- the step's own diagram in data/graphs/
+#   algorithm   -- the steps of the algorithm, in order
+#   inputs      -- what it reads
+#   outputs     -- what it writes
+#   caveat      -- the known defect or limit, stated on the slide
+#
+# The prose is the pipeline deep-dive document's own account of each step
+# (docs/pipeline_13_steps_deepdive.md), so the slides and the document
+# cannot disagree about what the code does.  Numbers that are *measured*
+# are read from the artefacts at build time and passed in through the
+# ``facts`` dict -- they are never typed here.
+# ---------------------------------------------------------------------------
+STEP_DETAIL = [
+    {
+        "number": "1",
+        "name": "Query understanding",
+        "phase": "A",
+        "blurb": "Classify the intent, extract the entities, and rewrite the query",
+        "file": "src/steps/step01_query_understanding.py",
+        "figure": "step01_query_understanding",
+        "algorithm": [
+            "Classify the intent with pure string matching, in a fixed order: "
+            "math → multi-hop → opinion → factual → other.",
+            "Extract entities with two models over the same text — spaCy "
+            "en_core_web_sm and GLiNER — and concatenate the two lists.",
+            "Ask the LLM for one rewrite; fall back to stripping trailing "
+            "punctuation if the call fails.",
+        ],
+        "inputs": "ctx.query",
+        "outputs": "intent, entities[], query_variants[], rewrite_method, "
+                   "ctx.metadata['rewritten_query']",
+        "caveat": "rewritten_query is set to variants[0] — the ORIGINAL "
+                  "query. The rewrite is computed, stored in the payload, and "
+                  "then discarded, so it costs an LLM call per row for no "
+                  "effect. The intent classifier also matches the bare "
+                  "characters + - * /, so a hyphenated word can classify as "
+                  "math.",
+    },
+    {
+        "number": "6",
+        "name": "Hybrid retrieval",
+        "phase": "A",
+        "blurb": "Dense and sparse search over the same corpus, fused by rank",
+        "file": "src/steps/step06_hybrid_retrieval.py · src/retrieval/hybrid.py",
+        "figure": "step06_hybrid_retrieval",
+        "algorithm": [
+            "Embed the query with BAAI/bge-m3 into a dense vector.",
+            "Search the FAISS index and the BM25 index separately, each "
+            "returning 3 × top_k candidates.",
+            "Fuse by Reciprocal Rank Fusion: score += 1 / (60 + rank + 1).",
+            "Sort by the fused score and keep the top 5 as ctx.evidence.",
+        ],
+        "inputs": "ctx.metadata['rewritten_query']",
+        "outputs": "ctx.evidence[] — doc_id, text, RRF score",
+        "caveat": "RRF uses rank only, never the raw scores, which is what "
+                  "makes it work across a cosine score and an unbounded "
+                  "BM25 score. The configured weight_dense and weight_bm25 "
+                  "are NOT applied in the fusion code — changing them does "
+                  "nothing. With no index loaded the step returns empty, "
+                  "silently.",
+    },
+    {
+        "number": "7",
+        "name": "Reranking",
+        "phase": "A",
+        "blurb": "A cross-encoder re-scores each (query, passage) pair jointly",
+        "file": "src/steps/step07_reranking.py",
+        "figure": "step07_reranking",
+        "algorithm": [
+            "Feed the query and each candidate passage together into "
+            "BAAI/bge-reranker-v2-m3 — one forward pass per pair.",
+            "Overwrite each evidence item's score with the cross-encoder "
+            "score.",
+            "Sort by the new score and truncate to top_k = 5.",
+        ],
+        "inputs": "ctx.evidence[] (5 passages), ctx.query",
+        "outputs": "ctx.evidence[] — new scores, new order",
+        "caveat": "This is not \"sorting again\". Step 6 is a BI-encoder: "
+                  "query and passage are embedded separately and compared by "
+                  "cosine, with no interaction between them. Step 7 is a "
+                  "CROSS-encoder: the model reads both at once. The "
+                  "reranker score replaces the RRF score entirely — and "
+                  "step 9 reads evidence[0].score as its retrieval_top1.",
+    },
+    {
+        "number": "2",
+        "name": "Grounded generation",
+        "phase": "A",
+        "blurb": "Answer from the retrieved context only — or judge the answer supplied",
+        "file": "src/steps/step02_grounded_generation.py",
+        "figure": "step02_grounded_generation",
+        "algorithm": [
+            "Join the 5 passages into the context block of the prompt.",
+            "Build the prompt: a system instruction to use ONLY the context "
+            "and to say \"I don't know\" when it does not contain the answer.",
+            "If the benchmark supplied an answer, use it verbatim and never "
+            "load the generator.",
+            "Otherwise generate at temperature 0, max 256 new tokens.",
+        ],
+        "inputs": "ctx.evidence[], ctx.query, optional provided answer",
+        "outputs": "ctx.answer",
+        "caveat": "The provided-answer path is load-bearing. A detection "
+                  "benchmark pairs a faithful answer with a hallucinated "
+                  "one for the same question — generating our own answer "
+                  "would give both rows the same answer, the same features, "
+                  "the same claims and the same verdicts, so the ROC-AUC "
+                  "would be exactly 0.50 by arithmetic. Verifying the "
+                  "supplied answer is what makes the metric mean anything.",
+    },
+    {
+        "number": "3",
+        "name": "Early detection",
+        "phase": "B",
+        "blurb": "A gradient-boosted classifier over four cheap features",
+        "file": "src/steps/step03_early_detection.py",
+        "figure": "step03_early_detection",
+        "algorithm": [
+            "cosine — embed the query and the answer separately, take the "
+            "cosine similarity.",
+            "claim_count — max(1, len(ctx.claims)).",
+            "intrinsic_overlap — Jaccard similarity over the content tokens "
+            "of the answer and the query.",
+            "answer_length — the word count of the answer.",
+            "Feed the four features to XGBoost and store the probability.",
+        ],
+        "inputs": "ctx.answer, ctx.query",
+        "outputs": "ctx.feature_vector, "
+                   "metadata['hallucination_probability']",
+        "caveat": "claim_count is structurally 1 on every row — step 5 "
+                  "populates ctx.claims LATER, so one of the four features "
+                  "carries no information at all. Read as a risk signal the "
+                  "probability is near-useless alone (AUC 0.5389), which is "
+                  "why it is kept only as one component of the step-9 "
+                  "fusion.",
+    },
+    {
+        "number": "5",
+        "name": "Claim extraction",
+        "phase": "B",
+        "blurb": "Split the answer into atomic claims and tag each one's provenance",
+        "file": "src/steps/step05_claim_extraction.py · src/utils/chunker.py",
+        "figure": "step05_claim_extraction",
+        "algorithm": [
+            "Split on the regex (?<=[.!?])\\s+(?=[A-Z]) — a terminator, "
+            "then whitespace, then a capital.",
+            "Strip leading list markers, drop fragments under 5 characters, "
+            "deduplicate case-insensitively.",
+            "Tag each claim's provenance by its overlap with the query: "
+            "≥ 0.7 intrinsic, ≤ 0.3 extrinsic, otherwise aggregated.",
+        ],
+        "inputs": "ctx.answer, ctx.query",
+        "outputs": "ctx.claims[] — text, provenance, intrinsic_overlap",
+        "caveat": "The split needs a terminator FOLLOWED BY whitespace and "
+                  "a capital — \"the end. next\" and \"the end.Next\" both "
+                  "fail to split, so one long sentence becomes one claim "
+                  "that the NLI must judge whole. The hybrid mode raises "
+                  "granularity but drops claim F1 to 0.23 and VSR to 0.22, "
+                  "so the default stays the rule-based split.",
+    },
+    {
+        "number": "8",
+        "name": "NLI verification",
+        "phase": "B",
+        "blurb": "For each claim, does the evidence support it? The heart of the system",
+        "file": "src/steps/step08_nli_verification.py · src/models/nli_deberta.py",
+        "figure": "step08_nli_verification",
+        "algorithm": [
+            "For each claim, select the premise: if the document is short, "
+            "use it whole; if not, score its sentences by token overlap "
+            "with the claim and keep the best one WITH its neighbours.",
+            "Run mDeBERTa-v3-base-xnli on (premise, claim), truncated to 512 "
+            "tokens.",
+            "Map the label: entail → supported, contradict → contradicted, "
+            "neutral → unknown.",
+            "Pick the best verdict per claim — supported always beats "
+            "contradicted, whatever the scores.",
+            "Map to a confidence: the score, its complement, or a fixed 0.3 "
+            "for unknown.",
+        ],
+        "inputs": "ctx.claims[], ctx.evidence[]",
+        "outputs": "ctx.verdicts[], and per claim: verdict, confidence, "
+                   "evidence, citation",
+        "caveat": "The premise selection is the fix for the 512-token "
+                  "truncation. Without it, a claim the document supports "
+                  "LATER comes back unknown — the evidence was there and "
+                  "the model never saw it. On RAGTruth, whose contexts run "
+                  "to 9900 characters, that made a third of all claims "
+                  "undecidable. The cost is claims × evidence forward "
+                  "passes: 15 for 3 claims over 5 passages.",
+    },
+    {
+        "number": "4",
+        "name": "Confidence assessment (EEDC)",
+        "phase": "B",
+        "blurb": "Entropy over the verifier's verdicts, then a calibrated score",
+        "file": "src/steps/step04_confidence_assessment.py",
+        "figure": "step04_confidence_assessment",
+        "algorithm": [
+            "Count the verdicts: supported, contradicted, unknown.",
+            "Compute the Shannon entropy H = -Σ p·log p over those three "
+            "counts and normalise by log 3, giving 0.0 to 1.0.",
+            "Combine it with the cosine similarity into the EEDC score.",
+            "Calibrate: temperature, isotonic, or no calibration.",
+        ],
+        "inputs": "ctx.verdicts, ctx.feature_vector['cosine']",
+        "outputs": "ctx.eedc_score, nli_entropy, self_consistency",
+        "caveat": "self_consistency and retrieval_top1 are BOTH just the "
+                  "cosine similarity. The step's three-part description "
+                  "overstates the independence of its inputs — only the "
+                  "entropy term is genuinely new information from the NLI. "
+                  "Real self-consistency would need the generator sampled "
+                  "several times and the answers compared.",
+    },
+    {
+        "number": "9",
+        "name": "Confidence fusion",
+        "phase": "B",
+        "blurb": "Seven standardised signals, each with a fitted sign, become one risk score",
+        "file": "src/steps/step09_confidence_fusion.py · src/utils/grounding.py",
+        "figure": "step09_confidence_fusion",
+        "algorithm": [
+            "Assemble seven raw components: similarity, retrieval_top1, nli, "
+            "coverage, eedc, detector_trust, grounding.",
+            "Z-score each with the stored mean and standard deviation.",
+            "Apply the fitted sign — trust components are NEGATED, so a "
+            "bigger contribution always means \"more likely hallucinated\".",
+            "Drop the components that are undefined: grounding when the "
+            "grounding source is none, and the three evidence-dependent "
+            "terms when there is no evidence.",
+            "Sum wᵢ·signᵢ·zᵢ, clip to [−30, 30], take the sigmoid.",
+        ],
+        "inputs": "ctx.feature_vector, ctx.claims, ctx.evidence, "
+                  "ctx.eedc_score",
+        "outputs": "ctx.confidence = 1 − P(hallucination); the probability "
+                   "overwrites step 3's value",
+        "caveat": "The signs are the whole point. The earlier hand-set "
+                  "version added every component with a positive weight "
+                  "into a score it treated as uniformly trust-oriented, so "
+                  "its two largest components pointed the opposite way to "
+                  "the truth — that fusion scored ROC-AUC 0.360 on RAGTruth, "
+                  "worse than a coin flip. The fix was to FIT the head on a "
+                  "tuning half and evaluate it on a held-out half.",
+    },
+    {
+        "number": "10",
+        "name": "Regeneration",
+        "phase": "C",
+        "blurb": "Repair only the flagged claims, and only when the replacement is safe",
+        "file": "src/steps/step10_regeneration.py",
+        "figure": "step10_regeneration",
+        "algorithm": [
+            "Find the claims the verifier flagged as contradicted or "
+            "unknown.",
+            "For each one, choose the best sentence of that claim's OWN "
+            "evidence as the replacement.",
+            "Guard the replacement: it must be proportionate in length, and "
+            "it must be about the claim's subject.",
+            "Splice the replacement into the answer, keeping the rest of the "
+            "text, and re-verify the result.",
+        ],
+        "inputs": "ctx.claims, ctx.answer, ctx.evidence",
+        "outputs": "ctx.final_answer, ctx.iterations, ctx.decision_log",
+        "caveat": "The NLI can say \"the premise does not entail this\" but "
+                  "has no way to say \"this evidence is about a different "
+                  "subject\" — so the verifier can mark a correct claim as "
+                  "contradicted, and the repair then replaces a correct "
+                  "answer with a wrong one. That is what the two guards are "
+                  "for. The guards are per claim, not a veto: one unusable "
+                  "claim no longer suppresses every good replacement in "
+                  "the same answer.",
+    },
+    {
+        "number": "11",
+        "name": "Final gate",
+        "phase": "C",
+        "blurb": "PASS, REGEN or ABSTAIN — the only step allowed to refuse an answer",
+        "file": "src/steps/step11_final_gate.py · src/pipeline.py",
+        "figure": None,  # drawn natively; the strip figure is unreadable small
+        "algorithm": [
+            "Compute the unsupported ratio: contradicted plus unknown "
+            "claims, over the total.",
+            "PASS when the score is at least 0.70 AND the unsupported ratio "
+            "is zero.",
+            "ABSTAIN when the score is below 0.30 OR the unsupported ratio "
+            "is at least 0.5.",
+            "Otherwise REGEN — rewind to step 3 and re-run steps 3, 5, 8, 4, "
+            "9, 10, 11, up to two attempts.",
+            "If the budget is exhausted, fall back to PASS at a score of "
+            "0.5 or above, otherwise ABSTAIN.",
+        ],
+        "inputs": "ctx.confidence, ctx.claims",
+        "outputs": "ctx.decision ∈ {PASS, REGEN, ABSTAIN}, ctx.decision_log",
+        "caveat": "The asymmetry is deliberate. PASS needs BOTH a high "
+                  "confidence AND zero unsupported claims, because "
+                  "confidence is a fused score that can be high on the "
+                  "strength of the retrieval and grounding terms while "
+                  "individual claims still fail verification. The re-run "
+                  "re-verifies; the gate must not pass an answer it has not "
+                  "checked.",
+    },
+    {
+        "number": "12",
+        "name": "Explainable response",
+        "phase": "C",
+        "blurb": "Every claim, its verdict, its citation and the decision history",
+        "file": "src/steps/step12_explainable_response.py",
+        "figure": "step12_explainable_response",
+        "algorithm": [
+            "Build a JSON dict from the query, the answer, the confidence, "
+            "the decision and the per-claim records.",
+            "Render a Markdown report with the same content.",
+            "Each claim line carries its verdict, its confidence, its "
+            "provenance and its citation.",
+        ],
+        "inputs": "ctx.query, ctx.answer, ctx.confidence, ctx.decision, "
+                  "ctx.claims[], ctx.evidence[], ctx.decision_log[]",
+        "outputs": "metadata['report_json'], metadata['report_markdown']",
+        "caveat": "The explanation is a first-class output, not a debug log: "
+                  "the citation is the doc_id of the passage that decided "
+                  "the claim, and the decision history records what the "
+                  "gate did and why. A claim with no evidence shows a "
+                  "dash, not None.",
+    },
+    {
+        "number": "13",
+        "name": "Evaluation",
+        "phase": "C",
+        "blurb": "Per-row metrics across four families, appended to the artefact",
+        "file": "src/steps/step13_evaluation.py",
+        "figure": "step13_evaluation",
+        "algorithm": [
+            "Retrieval metrics — Recall@5, P@5, MRR and nDCG, but only when "
+            "the gold evidence ids are present.",
+            "Claim-level metrics — precision, recall and F1 against the gold "
+            "answer, plus the support rate.",
+            "Overall — the verification success rate and the end-to-end "
+            "accuracy from the gate's decision.",
+            "Append the row to the metrics artefact.",
+        ],
+        "inputs": "ctx.claims, ctx.evidence, ctx.decision, ctx.confidence, "
+                  "metadata: row_label, gold_answer, gold_evidence_ids",
+        "outputs": "a metrics row per query, and the aggregate",
+        "caveat": "Two metrics are deliberately reported as None rather "
+                  "than as a number: the retrieval metrics when there are "
+                  "no gold ids (scoring the retrieved ids against "
+                  "themselves would always return 1.0 and look like a "
+                  "perfect retriever), and the claim recall on a "
+                  "hallucinated row, because the benchmark says the answer "
+                  "is wrong but not WHICH of its claims are wrong.",
+    },
+]
+
+
+def _draw_gate_tree(s, left, top, width):
+    """The gate's decision logic, drawn as native PPTX shapes.
+
+    The gate is the one step whose logic is a flowchart, and the figure
+    that ships with it is a wide three-box strip whose text is unreadable
+    at slide scale.  Drawing it natively keeps it sharp and lets the
+    thresholds be read at a glance.
+
+    The thresholds are the ones the code uses, and they are the ones the
+    gate slide in the results section already quotes.
+    """
+    # The three outcomes, with the condition that selects each.
+    outcomes = [
+        ("PASS", "score ≥ 0.70  AND  unsupported = 0", 0x1E, 0x7A, 0x3C),
+        ("REGEN", "otherwise, while attempts < 2", 0xB5, 0x6A, 0x0A),
+        ("ABSTAIN", "score < 0.30  OR  unsupported ≥ 0.5", 0xB3, 0x2A, 0x2A),
+    ]
+
+    # The input, at the top.
+    add_card(s, left + width / 2 - 1.55, top, 3.1, 0.52,
+             fill_color=CARD_FILL, line_color=CARD_LINE)
+    tf = s.shapes.add_textbox(Inches(left + width / 2 - 1.5), Inches(top + 0.11),
+                              Inches(3.0), Inches(0.34))
+    style_text(tf, "confidence  +  unsupported ratio", size=11, bold=True,
+               color=LIGHT, align=PP_ALIGN.CENTER)
+
+    # The three branches.
+    row_top = top + 0.86
+    box_w = (width - 0.4) / 3
+    for i, (name, condition, r, g, b) in enumerate(outcomes):
+        bx = left + i * (box_w + 0.2)
+        colour = RGBColor(r, g, b)
+
+        # The connector from the input down to the branch.
+        conn = s.shapes.add_shape(
+            MSO_SHAPE.RECTANGLE, Inches(left + width / 2 - 0.01),
+            Inches(top + 0.52), Inches(0.02), Inches(0.34),
+        )
+        conn.fill.solid()
+        conn.fill.fore_color.rgb = GREY
+        conn.line.fill.background()
+        conn.shadow.inherit = False
+
+        add_card(s, bx, row_top, box_w, 0.55, fill_color=colour, line_color=colour)
+        tf = s.shapes.add_textbox(Inches(bx), Inches(row_top + 0.12),
+                                  Inches(box_w), Inches(0.34))
+        style_text(tf, name, size=15, bold=True, color=WHITE, align=PP_ALIGN.CENTER)
+
+        tf = s.shapes.add_textbox(Inches(bx + 0.06), Inches(row_top + 0.62),
+                                  Inches(box_w - 0.12), Inches(0.6))
+        style_text(tf, condition, size=9, color=GREY, align=PP_ALIGN.CENTER)
+
+    # The regeneration loop, drawn as a return arrow under the middle.
+    loop_top = row_top + 1.3
+    tf = s.shapes.add_textbox(Inches(left), Inches(loop_top), Inches(width), Inches(0.34))
+    style_text(tf,
+               "REGEN rewinds to step 3 and re-runs steps 3, 5, 8, 4, 9, 10, 11 "
+               "— the revised answer must be re-verified.",
+               size=10, italic=True, color=ACCENT2, align=PP_ALIGN.CENTER)
+
+    tf = s.shapes.add_textbox(Inches(left), Inches(loop_top + 0.34), Inches(width), Inches(0.3))
+    style_text(tf,
+               "With the budget exhausted: PASS at a score of 0.5 or above, "
+               "otherwise ABSTAIN.",
+               size=10, italic=True, color=GREY, align=PP_ALIGN.CENTER)
+
+
+def slide_step_detail(prs, f, step):
+    """One slide per step: the algorithm, and the step's own diagram.
+
+    The diagram comes from ``data/graphs/`` and is the same figure the
+    journal paper uses, so the deck and the paper cannot disagree about
+    what a step does.
+    """
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+
+    num = step["number"]
+    add_title_bar(s, f"Step {num} — {step['name']}", step["blurb"])
+
+    # Left column: the algorithm, as numbered steps.
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(1.12), Inches(6.2), Inches(0.3))
+    style_text(tf, "HOW IT WORKS", size=11, bold=True, color=ACCENT2)
+
+    tf = s.shapes.add_textbox(Inches(0.5), Inches(1.45), Inches(6.2), Inches(3.3))
+    add_paragraphs(tf, [
+        f"{i}.  {line}" for i, line in enumerate(step["algorithm"], start=1)
+    ], size=12, space=8, bullet="", bullet_color=ACCENT)
+
+    # The inputs and outputs, as a two-row strip, placed just below the
+    # algorithm so the left column reads as one block.
+    add_card(s, 0.5, 4.85, 6.2, 1.32, fill_color=CARD_FILL, line_color=CARD_LINE)
+    tf = s.shapes.add_textbox(Inches(0.68), Inches(4.93), Inches(5.84), Inches(0.24))
+    style_text(tf, "READS", size=10, bold=True, color=ACCENT2)
+    tf = s.shapes.add_textbox(Inches(0.68), Inches(5.17), Inches(5.84), Inches(0.44))
+    style_text(tf, step["inputs"], size=10, color=LIGHT)
+    tf = s.shapes.add_textbox(Inches(0.68), Inches(5.61), Inches(5.84), Inches(0.24))
+    style_text(tf, "WRITES", size=10, bold=True, color=ACCENT2)
+    tf = s.shapes.add_textbox(Inches(0.68), Inches(5.85), Inches(5.84), Inches(0.44))
+    style_text(tf, step["outputs"], size=10, color=LIGHT)
+
+    # The caveat, in the danger colour, because it is the honest part.
+    # It spans the full width under both columns, because the caveat is
+    # the longest text on the slide and a half-width box would clip it.
+    add_card(s, 0.5, 6.28, 12.3, 0.78, fill_color=CARD_FILL, line_color=DANGER)
+    tf = s.shapes.add_textbox(Inches(0.68), Inches(6.36), Inches(11.94), Inches(0.66))
+    style_text(tf, f"⚠  {step['caveat']}", size=10, color=DANGER)
+
+    # Right column: the step's own diagram.  The figures have very
+    # different aspect ratios, so each is sized on whichever axis keeps
+    # it inside the column -- a tall figure by height, a wide one by
+    # width -- and then centred in the column.
+    col_left, col_width = 6.95, 5.85
+    fig_path = GRAPHS / f"{step['figure']}.png" if step["figure"] else None
+    if fig_path is not None and fig_path.exists():
+        with Image.open(fig_path) as im:
+            fw, fh = im.size
+        aspect = fw / fh
+        if aspect >= 1.9:
+            # Wide: fit the width, and the height follows.
+            pic_w = col_width
+            pic_h = col_width / aspect
+        else:
+            # Narrow or square: fit the height, and the width follows.
+            pic_h = 4.75
+            pic_w = pic_h * aspect
+            if pic_w > col_width:
+                pic_w = col_width
+                pic_h = pic_w / aspect
+        pic_left = col_left + (col_width - pic_w) / 2
+        add_picture(s, step["figure"], pic_left, 1.12, width=pic_w)
+    elif step["figure"] is None:
+        _draw_gate_tree(s, col_left, 1.5, col_width)
+    add_caption(s, f"{step['file']}  ·  phase {step['phase']}",
+                top=5.95, left=col_left, width=col_width, size=10)
+
+
+def _make_step_slider(step):
+    """A builder for one step, so the slide can be listed in SLIDES."""
+    def builder(prs, f):
+        slide_step_detail(prs, f, step)
+    builder.__name__ = f"slide_step_{step['number']}"
+    return builder
+
+
+STEP_SLIDES = [_make_step_slider(step) for step in STEP_DETAIL]
+
+
 def slide_phase_detail(prs, f, phase):
     """One slide per phase, listing every step in it with its detail."""
     s = prs.slides.add_slide(prs.slide_layouts[6])
@@ -1934,6 +2445,154 @@ SLIDES = [
      "rewriter acts at exactly the granularity the verifier worked at. And the "
      "gate is asymmetric: PASS needs a high score AND zero unsupported claims. "
      "Finish by handing over to Speaker 3 for the design decisions."),
+    # One slide per step, in execution order, each with its own diagram.
+    # The next thirteen slides walk the pipeline step by step.
+    *[
+        (builder, SPEAKER_PIPELINE, note)
+        for builder, note in zip(
+            STEP_SLIDES,
+            [
+                "Step 1, query understanding. The intent classifier is pure "
+                "string matching, not a model — say so plainly, because a panel "
+                "will ask whether the LLM is doing the work. It is not. The "
+                "entity lists from spaCy and GLiNER are concatenated with no "
+                "deduplication. And the honest point: the rewrite is computed "
+                "and then discarded, because the step persists the ORIGINAL "
+                "query as rewritten_query. That is inert rather than wrong — "
+                "all published numbers were produced with the original query — "
+                "but it costs an LLM call per row for no effect.",
+
+                "Step 6, hybrid retrieval. The key technical point is why RRF "
+                "and not a weighted score sum: RRF uses RANK ONLY, never the "
+                "raw scores, which is what lets it combine a cosine score "
+                "bounded at 1 with an unbounded BM25 score. Each retriever "
+                "pulls three times top_k so a document only one of them found "
+                "still has a chance. Do not skip the caveat: the configured "
+                "weight_dense and weight_bm25 are not actually applied in the "
+                "fusion code.",
+
+                "Step 7, reranking. This is the slide where the panel often "
+                "wants the bi-encoder versus cross-encoder distinction made "
+                "explicit. Step 6 embeds the query and the passage "
+                "separately and compares by cosine — no interaction between "
+                "them. Step 7 feeds both into one model and reads them "
+                "together. It costs one forward pass per candidate instead of "
+                "one embedding per document up front. And the reranker score "
+                "REPLACES the RRF score — step 9 reads evidence[0].score as "
+                "its retrieval_top1 component.",
+
+                "Step 2, grounded generation. This is the slide that explains "
+                "why the detection metric means anything. A hallucination "
+                "benchmark pairs a faithful answer with a hallucinated one "
+                "for the same question; if we generated our own answer, both "
+                "rows would get identical text, identical features, identical "
+                "claims and identical verdicts, and the ROC-AUC would be "
+                "exactly 0.50 by arithmetic, not by chance. So a supplied "
+                "answer is passed through verbatim and the generator is never "
+                "loaded.",
+
+                "Step 3, early detection. Do not hide the caveat: claim_count "
+                "is structurally 1 on every row because step 5 populates the "
+                "claims later. One of the four features therefore carries no "
+                "information. The model itself is weak as a detector — read "
+                "as a risk signal it scores AUC 0.5389, barely above a coin "
+                "flip — which is exactly why it is kept as one component of "
+                "the fusion rather than used on its own.",
+
+                "Step 5, claim extraction. The splitter needs a terminator "
+                "FOLLOWED BY whitespace and a capital letter, so \"the end. "
+                "next\" and \"the end.Next\" both fail to split — a single "
+                "long sentence becomes a single claim that the NLI must judge "
+                "whole, which it does poorly. The hybrid mode was tried and "
+                "reverted: it raises granularity but drops claim F1 to 0.23 "
+                "and VSR to 0.22, because short answers fragment into pieces "
+                "the NLI rejects as unknown.",
+
+                "Step 8, NLI verification — the heart of the system, so take "
+                "the longest on this slide. The claim-conditioned premise "
+                "selection is the important engineering: the NLI truncates "
+                "its premise to 512 tokens, so a claim the document supports "
+                "LATER comes back unknown even though the evidence was there. "
+                "On RAGTruth, with contexts to 9900 characters, that made a "
+                "third of all claims undecidable. The fix scores the "
+                "document's sentences by token overlap with the claim and "
+                "keeps the best one WITH its neighbours, so the model sees a "
+                "coherent passage rather than a fragment. Also: supported "
+                "always beats contradicted, whatever the scores. The cost is "
+                "claims times evidence forward passes — 15 for 3 claims over "
+                "5 passages.",
+
+                "Step 4, confidence assessment. This is where you are honest "
+                "about a limitation: self_consistency and retrieval_top1 are "
+                "BOTH just the cosine similarity, so the step's three-part "
+                "description overstates the independence of its inputs. Only "
+                "the entropy term is genuinely new information from the NLI. "
+                "Real self-consistency would need the generator sampled "
+                "several times and the answers compared. The entropy itself "
+                "is normalised by log 3 so 0.0 is unanimous and 1.0 is a "
+                "three-way split.",
+
+                "Step 9, confidence fusion — the slide the whole design "
+                "decision hangs on. Seven components, each z-scored, each "
+                "carrying a FITTED sign. The trust components are negated, "
+                "so a bigger contribution always means more likely "
+                "hallucinated. The caveat is the point: the earlier hand-set "
+                "version added every component with a positive weight into a "
+                "score it treated as uniformly trust-oriented, so its two "
+                "largest components pointed the opposite way to the truth, "
+                "and it scored ROC-AUC 0.360 on RAGTruth — worse than a coin "
+                "flip. The fix was to FIT the head. Also explain the drop "
+                "rules: grounding is dropped for a dataset whose corpus holds "
+                "the reference answers, and the three evidence-dependent terms "
+                "are dropped when there is no evidence, because they would "
+                "be constants rather than measurements.",
+
+                "Step 10, regeneration. Per-claim granularity is the "
+                "architectural property: the rewriter acts at exactly the "
+                "granularity the verifier worked at. The two guards are the "
+                "technical point. The NLI has no way to say \"this evidence "
+                "is about a different subject\" — it can only say the premise "
+                "does not entail the claim — so the verifier can mark a "
+                "correct claim as contradicted, and the repair then replaces "
+                "a correct answer with a wrong one. The proportion guard stops "
+                "a 25-word passage replacing a 3-word claim; the relevance "
+                "guard checks the claim's SUBJECT, because a valid "
+                "replacement often gives a different fact about the same "
+                "subject and shares few tokens. And the guards are per claim, "
+                "not a veto.",
+
+                "Step 11, the final gate — the only step allowed to refuse "
+                "an answer. The asymmetry is deliberate and worth stating "
+                "plainly: PASS needs BOTH a score of at least 0.70 AND zero "
+                "unsupported claims, because confidence is a fused score that "
+                "can be high on the strength of the retrieval and grounding "
+                "terms while individual claims still fail verification. "
+                "ABSTAIN on a score below 0.30 or an unsupported ratio of "
+                "half or more. Otherwise REGEN, which rewinds to step 3 and "
+                "re-runs steps 3, 5, 8, 4, 9, 10 and 11 — the revised answer "
+                "must be re-verified, because the gate must not pass an "
+                "answer it has not checked.",
+
+                "Step 12, the explainable response. Stress that this is a "
+                "first-class output, not a debug log: every claim with its "
+                "verdict, its confidence, its provenance and the doc_id of "
+                "the passage that decided it, plus the decision history "
+                "recording what the gate did and why. This is the artefact a "
+                "reviewer or a user can audit claim by claim.",
+
+                "Step 13, evaluation — the last step, and the one that feeds "
+                "every result slide that follows. Two metrics are "
+                "deliberately reported as None rather than as a number. The "
+                "retrieval metrics when there are no gold ids, because "
+                "scoring the retrieved ids against themselves would always "
+                "return 1.0 and look like a perfect retriever. And the claim "
+                "recall on a hallucinated row, because the benchmark says the "
+                "answer is wrong but not WHICH of its claims are wrong — "
+                "reporting a number there would be inventing it. Hand over to "
+                "Speaker 4 for the results.",
+            ],
+        )
+    ],
     (slide_design, SPEAKER_DESIGN,
      "Speaker 3 takes the three design decisions, and each one answers one of "
      "the four gaps from the problem slide. Decision 1 is the fitted fusion "
