@@ -44,3 +44,9 @@ scratchpad/
 Book/_new_book.docx
 Book/*.docx.bak
 CRISP_Thesis_Book.docx
+
+# The static site bundle for deployment. It is generated, not authored:
+# `python -m scripts.build_static_site --out vercel_site` rebuilds it from
+# the templates and the committed evaluation artefacts, so committing it
+# would only risk the copy drifting from its source.
+vercel_site/
