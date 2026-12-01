@@ -283,6 +283,28 @@ def add_page_number(slide, n, total, *, color=GREY):
     style_text(tf, f"{n} / {total}", size=10, color=color, align=PP_ALIGN.RIGHT)
 
 
+def add_speaker_tag(slide, speaker, *, color=ACCENT2):
+    """The presenter's name on the slide, top-right.
+
+    The viva is a team presentation: several people speak to different
+    parts of the deck.  Naming the speaker on each slide is what stops
+    two people talking over each other, and it lets a reader of the
+    printed deck see the running order.
+
+    ``color`` differs on the section dividers: amber on the white page
+    is legible, amber on the blue fill is not, so a divider's tag is
+    white.
+    """
+    tf = slide.shapes.add_textbox(Inches(8.2), Inches(0.14), Inches(4.6), Inches(0.35))
+    style_text(tf, speaker, size=11, bold=True, color=color,
+               align=PP_ALIGN.RIGHT)
+
+
+def add_notes(slide, text):
+    """The speaker's notes, in the PPTX's own notes pane."""
+    slide.notes_slide.notes_text_frame.text = text
+
+
 def add_card(slide, left, top, width, height, *, fill_color=None, line_color=None):
     card = slide.shapes.add_shape(
         MSO_SHAPE.ROUNDED_RECTANGLE, Inches(left), Inches(top),
@@ -1141,6 +1163,167 @@ def slide_steps_walk(prs, f):
     add_caption(s, "Step 08, the NLI verification, in detail.")
 
 
+# The three phases of the pipeline, and what each step in them does.
+#
+# The prose here is the pipeline document's own description of each
+# step, compressed to one line.  It carries no measured number, so it
+# cannot drift away from an artefact -- but the step *numbers* and the
+# *models* are the ones the code actually uses, and they are checked
+# against docs/pipeline_13_steps.md by
+# tests/test_presentation_numbers.py.
+PHASES = [
+    {
+        "letter": "A",
+        "title": "Phase A — Understand & ground",
+        "blurb": "Retrieve and rerank first, so the generator is given real "
+                 "retrieved context. The evidence has to exist before "
+                 "anything can be verified against it.",
+        "steps": [
+            ("1", "Query understanding",
+             "Rule-based intent classifier, spaCy + GLiNER entity extraction, "
+             "and an LLM query rewrite",
+             "spaCy, GLiNER, Qwen2.5-0.5B",
+             "The rewrite is computed and then discarded — step 1 persists the "
+             "original query."),
+            ("6", "Hybrid retrieval",
+             "Dense (BGE-M3, FAISS) and sparse (BM25) over the same chunked "
+             "corpus, fused by Reciprocal Rank Fusion, top 5",
+             "BAAI/bge-m3, BM25",
+             "A closed-book run sets retrieval_source to none and leaves the "
+             "evidence list empty."),
+            ("7", "Reranking",
+             "A cross-encoder re-scores each (query, passage) pair jointly and "
+             "truncates to top 5",
+             "BAAI/bge-reranker-v2-m3",
+             "Unlike step 6, the query and the passage are scored together, not "
+             "embedded separately."),
+            ("2", "Grounded generation",
+             "Prompt = system + retrieved context + question, at temperature 0. "
+             "A supplied answer is passed through verbatim and the generator is "
+             "never loaded",
+             "Qwen2.5-0.5B-Instruct",
+             "Passing the supplied answer through is what makes the detection "
+             "metric meaningful: generating it would give both rows the same "
+             "answer and a ROC-AUC of exactly 0.50."),
+        ],
+    },
+    {
+        "letter": "B",
+        "title": "Phase B — Detect",
+        "blurb": "Split the answer into claims, check each against the "
+                 "evidence, and fuse seven signals into one risk score.",
+        "steps": [
+            ("3", "Early detection",
+             "A gradient-boosted classifier over four cheap features: cosine, "
+             "claim count, intrinsic overlap, answer length",
+             "XGBoost",
+             "claim_count is structurally 1 — step 5 runs after it. The "
+             "probability is near-useless alone (AUC 0.5389) and is kept only "
+             "as a fusion component."),
+            ("5", "Claim extraction",
+             "Splits the answer into atomic claims and tags each one's "
+             "provenance: intrinsic, extrinsic or aggregated",
+             "rule-based sentence split",
+             "The hybrid mode raises granularity but drops claim F1 to 0.23, so "
+             "it is not the default."),
+            ("8", "NLI verification",
+             "The core fact-checker: for each claim against each evidence, "
+             "selecting the best verdict — supported, contradicted or unknown",
+             "mDeBERTa-v3-base-xnli",
+             "The premise is selected around the claim, not the whole document "
+             "— a third of RAGTruth claims were undecidable before that fix."),
+            ("4", "Confidence (EEDC)",
+             "Entropy over the NLI verdict distribution, temperature-calibrated "
+             "into an evidence-driven confidence",
+             "entropy + temperature scaling",
+             "Two of its three inputs are proxies: self_consistency and "
+             "retrieval_top1 are both cosine similarity."),
+            ("9", "Confidence fusion",
+             "Seven z-scored components, each with a fitted sign, summed into a "
+             "risk score and passed through a sigmoid",
+             "fitted logistic head",
+             "The signs are the whole point: the earlier hand-set version "
+             "scored ROC-AUC 0.360, worse than a coin flip."),
+        ],
+    },
+    {
+        "letter": "C",
+        "title": "Phase C — Mitigate & decide",
+        "blurb": "Repair only what the verifier flagged, then let the gate "
+                 "pass, rewrite, or refuse the answer outright.",
+        "steps": [
+            ("10", "Regeneration",
+             "Claim-level repair: locate the flagged span, splice in the best "
+             "sentence of that claim's own evidence, re-verify the result",
+             "claim_edit mode, max 2 attempts",
+             "A provided answer is passed through untouched — it is being "
+             "judged, not improved."),
+            ("11", "Final gate",
+             "PASS needs a high score and zero unsupported claims; ABSTAIN on "
+             "a low score or a high unsupported ratio; otherwise REGEN and loop",
+             "thresholds 0.70 / 0.30",
+             "PASS requires both conditions, so a high confidence with any "
+             "unsupported claim still triggers a regeneration."),
+            ("12", "Explainable response",
+             "Renders a JSON blob and a Markdown report: every claim, its "
+             "verdict, its confidence, its citation and the decision history",
+             "—",
+             "The explanation is a first-class output, not a debug log."),
+            ("13", "Evaluation",
+             "Per-row metrics across four families — retrieval, verification, "
+             "detection and reduction — appended to the metrics artefact",
+             "—",
+             "BLEU, ROUGE-L and BERTScore are produced by the external "
+             "evaluator and are reported as unavailable at step level."),
+        ],
+    },
+]
+
+
+def slide_phase_detail(prs, f, phase):
+    """One slide per phase, listing every step in it with its detail."""
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    add_background(s)
+    add_title_bar(s, phase["title"], phase["blurb"])
+
+    # How many steps: 4, 5 or 4.  The row height follows.
+    n = len(phase["steps"])
+    row_h = 1.05 if n <= 4 else 0.94
+    gap = 0.09
+    top = 1.15
+
+    for num, name, what, models, caveat in phase["steps"]:
+        add_card(s, 0.5, top, 12.3, row_h,
+                 fill_color=CARD_FILL, line_color=CARD_LINE)
+
+        tf = s.shapes.add_textbox(Inches(0.7), Inches(top + 0.2), Inches(0.6), Inches(0.55))
+        style_text(tf, num, size=26, bold=True, color=ACCENT)
+        tf = s.shapes.add_textbox(Inches(1.35), Inches(top + 0.14), Inches(2.9), Inches(0.35))
+        style_text(tf, name, size=15, bold=True, color=LIGHT)
+        tf = s.shapes.add_textbox(Inches(1.35), Inches(top + 0.5), Inches(2.9), Inches(0.4))
+        style_text(tf, models, size=10, color=ACCENT2)
+        tf = s.shapes.add_textbox(Inches(4.4), Inches(top + 0.12), Inches(4.3), Inches(row_h - 0.2))
+        style_text(tf, what, size=11, color=LIGHT)
+        tf = s.shapes.add_textbox(Inches(8.9), Inches(top + 0.12), Inches(3.8), Inches(row_h - 0.2))
+        style_text(tf, caveat, size=10, italic=True, color=GREY)
+
+        top += row_h + gap
+
+    add_caption(s, "Step detail: docs/pipeline_13_steps.md — each step's file, config, models and known caveats.")
+
+
+def slide_phase_a(prs, f):
+    slide_phase_detail(prs, f, PHASES[0])
+
+
+def slide_phase_b(prs, f):
+    slide_phase_detail(prs, f, PHASES[1])
+
+
+def slide_phase_c(prs, f):
+    slide_phase_detail(prs, f, PHASES[2])
+
+
 def slide_fusion_head(prs, f):
     s = prs.slides.add_slide(prs.slide_layouts[6])
     add_background(s)
@@ -1675,37 +1858,182 @@ def slide_grounding_signal(prs, f):
 # Build
 # ---------------------------------------------------------------------------
 
+# The viva is a team presentation.  Each speaker takes a block of the
+# deck; the tag on every slide names who presents it, so the handover
+# points are explicit and nobody talks over anybody else.
+#
+# The roles, in the order they speak:
+#
+#   1  INTRODUCTION   introduction, problem statement, research gap, related work
+#   2  PIPELINE       the six capabilities, the execution order, the pipeline
+#   3  DESIGN         the three design decisions, the seven components
+#   4  RESULTS        the result analysis
+#   5  LIMITATION     the limitations and the conclusion
+#
+# The names are placeholders for the actual presenters.
+SPEAKER_INTRO = "Speaker 1 — Introduction & related work"
+SPEAKER_PIPELINE = "Speaker 2 — The pipeline"
+SPEAKER_DESIGN = "Speaker 3 — Design decisions & components"
+SPEAKER_RESULTS = "Speaker 4 — Results analysis"
+SPEAKER_LIMITATION = "Speaker 5 — Limitations & conclusion"
+
+# (builder, speaker, notes).  The notes go into the PPTX notes pane.
 SLIDES = [
-    slide_title,
-    slide_problem,
-    slide_survey,
-    slide_capabilities,
-    slide_divider_design,
-    slide_pipeline,
-    slide_steps_walk,
-    slide_design,
-    slide_fusion_head,
-    slide_component_directions,
-    slide_retrieval_evidence,
-    slide_gate_behaviour,
-    slide_divider_evidence,
-    slide_setup,
-    slide_why_these_benchmarks,
-    slide_headline,
-    slide_roc_curve,
-    slide_operating_point,
-    slide_claim_level,
-    slide_comparison,
-    slide_comparison_scope,
-    slide_losses,
-    slide_weaknesses,
-    slide_length_shortcut,
-    slide_grounding_signal,
-    slide_statistics,
-    slide_system,
-    slide_contributions,
-    slide_conclusion,
-    slide_questions,
+    (slide_title, SPEAKER_INTRO,
+     "Open with the title and the one-line claim: a 13-step, retrieval-grounded "
+     "pipeline that detects and can mitigate hallucinations in RAG, with an "
+     "interval on every number it reports. Hand over to Speaker 2 after this."),
+    (slide_problem, SPEAKER_INTRO,
+     "The problem: one unsupported claim spoils a whole answer, and the failure "
+     "is silent. Introduce the four gaps — whole-answer scoring, no intervals, "
+     "gates before verification, unre-verified repair — because the design "
+     "decisions later map one-to-one onto them."),
+    (slide_survey, SPEAKER_INTRO,
+     "The research gap: 19 papers surveyed against six capabilities, and no "
+     "published pipeline covers all six. Be explicit that this is a claim about "
+     "the design space, not about accuracy — accuracy is measured later."),
+    (slide_capabilities, SPEAKER_PIPELINE,
+     "Speaker 2 opens by defining the six capabilities P1–P6, because every "
+     "paper in the survey was scored against them. Flag that P4 (multi-signal "
+     "fusion) and P5 (post-hoc repair) are the two this project contributes and "
+     "the two the literature covers least."),
+    (slide_divider_design, SPEAKER_PIPELINE,
+     "Transition: from the gap to the build. This is the pipeline speaker's "
+     "section."),
+    (slide_pipeline, SPEAKER_PIPELINE,
+     "The architecture and the execution order. The key point is that step "
+     "numbers are module names, not the run order: 1 → 6 → 7 → 2 → 3 → 5 → 8 "
+     "→ 4 → 9 → 10 → 11 → 12 → 13. Explain why retrieval and reranking run "
+     "before generation, and why the gate runs last. Introduce the three gate "
+     "outcomes: PASS, REGEN, ABSTAIN."),
+    (slide_steps_walk, SPEAKER_PIPELINE,
+     "The overview: all thirteen steps as a grid, in execution order, with the "
+     "phase each belongs to. Do not read the grid aloud — use it as the map "
+     "for the next three slides."),
+    (slide_phase_a, SPEAKER_PIPELINE,
+     "Phase A in detail: understand and ground. Steps 1, 6, 7, 2. The point to "
+     "land is that retrieval and reranking run BEFORE generation — this was the "
+     "original P0 defect, where generation ran first so the context was always "
+     "empty and every answer was ungrounded. Also explain the provided-answer "
+     "path: when a benchmark supplies the answer, step 2 passes it through "
+     "verbatim and never loads the generator. That is what makes the detection "
+     "metric meaningful — if the pipeline generated its own answer, both rows of "
+     "a paired dataset would get the same answer and a ROC-AUC of exactly 0.50 "
+     "by arithmetic."),
+    (slide_phase_b, SPEAKER_PIPELINE,
+     "Phase B in detail: detect. Steps 3, 5, 8, 4, 9. Two things to stress. "
+     "First, step 8 selects the premise around the claim rather than using the "
+     "whole document — with the full document, a third of RAGTruth claims were "
+     "undecidable and the detection score sat at chance. Second, step 9 fits "
+     "each signal's direction; the earlier hand-set version scored ROC-AUC "
+     "0.360, worse than a coin flip. Do not hide the step-3 caveat: "
+     "claim_count is structurally 1 because step 5 runs after it."),
+    (slide_phase_c, SPEAKER_PIPELINE,
+     "Phase C in detail: mitigate and decide. Steps 10, 11, 12, 13. The "
+     "architectural property to highlight is per-claim granularity — the "
+     "rewriter acts at exactly the granularity the verifier worked at. And the "
+     "gate is asymmetric: PASS needs a high score AND zero unsupported claims. "
+     "Finish by handing over to Speaker 3 for the design decisions."),
+    (slide_design, SPEAKER_DESIGN,
+     "Speaker 3 takes the three design decisions, and each one answers one of "
+     "the four gaps from the problem slide. Decision 1 is the fitted fusion "
+     "head; decision 2 is that a repair re-verifies its own output; decision 3 "
+     "is that the gate sits after verification, not before."),
+    (slide_fusion_head, SPEAKER_DESIGN,
+     "The fusion head in detail: seven standardised signals, each with a "
+     "recorded sign, combined by a fitted logistic regression. Be honest about "
+     "the scale — 496 rows against 145,619 and 4.7M in the published work — and "
+     "about the fact that the held-out number is lower than the in-sample one."),
+    (slide_component_directions, SPEAKER_DESIGN,
+     "The seven components one by one, with the direction each was fitted with. "
+     "The important idea: a signal whose interval includes 0.5 is inside noise "
+     "and cannot carry a sign, so only three of the seven have a decisive "
+     "direction. A component below 0.5 is informative — it points the other "
+     "way. Hand over to Speaker 4 for the results."),
+    (slide_retrieval_evidence, SPEAKER_RESULTS,
+     "Speaker 4 opens the results by showing the evidence the verifier judged "
+     "against. The point is that retrieval is not the bottleneck — the gold "
+     "passage is nearly always retrieved and ranked first — so the failures "
+     "downstream are verification failures."),
+    (slide_gate_behaviour, SPEAKER_RESULTS,
+     "The gate's behaviour, measured on the same rows as everything else. "
+     "Abstention is a feature, not a failure, but it is high because claim "
+     "precision is low. State that trade explicitly rather than letting the "
+     "committee find it."),
+    (slide_divider_evidence, SPEAKER_RESULTS,
+     "Transition into Part III: what was measured."),
+    (slide_setup, SPEAKER_RESULTS,
+     "The evaluation setup: three real benchmarks, 1,000 rows each, and the "
+     "length confound that had to be removed before any of it meant anything."),
+    (slide_why_these_benchmarks, SPEAKER_RESULTS,
+     "Why these three benchmarks: each removes a confound the previous one "
+     "cannot. HaluEval removes the length shortcut, RAGTruth the long-answer "
+     "confound, TruthfulQA the evidence confound by being closed-book."),
+    (slide_headline, SPEAKER_RESULTS,
+     "The headline result, with intervals on all three benchmarks. Explain why "
+     "HaluEval is high and RAGTruth is not: it is a property of the data — "
+     "short answers with one clean fact swap versus 131-word answers with many "
+     "claims — not a bug."),
+    (slide_roc_curve, SPEAKER_RESULTS,
+     "The ROC curves with their intervals. The intervals come from 1,000 "
+     "bootstrap resamples over unique queries, not over rows, so the "
+     "1,000-row / 277-query asymmetry on RAGTruth does not inflate them."),
+    (slide_operating_point, SPEAKER_RESULTS,
+     "The operating point: ROC-AUC is threshold-free, but the gate has to pick "
+     "a threshold, so precision and recall at the chosen threshold are what the "
+     "decision actually costs."),
+    (slide_claim_level, SPEAKER_RESULTS,
+     "Claim level, where the precision goes. The asymmetry is the finding: "
+     "HaluEval is recall-heavy, RAGTruth is precision-heavy, because a "
+     "human-annotated span is a stricter target than a synthetic fact swap. "
+     "Support rate is the hard ceiling on claim precision."),
+    (slide_comparison, SPEAKER_RESULTS,
+     "The head-to-head with LLM-Check on RAGTruth. State the rule before the "
+     "numbers: a win requires our interval's lower bound to clear the published "
+     "value; overlapping intervals are a tie."),
+    (slide_comparison_scope, SPEAKER_RESULTS,
+     "The candidate set and the four exclusions, each with its reason. This "
+     "slide exists so the comparison can be audited rather than merely "
+     "believed."),
+    (slide_losses, SPEAKER_RESULTS,
+     "Where CRISP loses, stated plainly. Three newer papers beat this system. "
+     "The two qualifications that travel with the losses do not cancel them. "
+     "Also state that the RAGTruth headline is in-sample, and give the "
+     "held-out number beside it."),
+    (slide_weaknesses, SPEAKER_RESULTS,
+     "The negative results, stated as results. The mitigation effect is "
+     "indistinguishable from zero; the honest statement is 'no measurable "
+     "effect', not 'harmful' and not 'helpful'. The repair half of the thesis "
+     "does not yet earn a headline."),
+    (slide_length_shortcut, SPEAKER_RESULTS,
+     "The length-shortcut audit — the obvious objection to a RAG hallucination "
+     "detector, answered with a measurement. The length feature sits at chance "
+     "on the training data and on both splits, and removing it entirely costs "
+     "little. Be honest that the signal is spread thin rather than "
+     "concentrated in one feature."),
+    (slide_grounding_signal, SPEAKER_RESULTS,
+     "The grounding-signal inversion: a finding, not a failure. Coverage points "
+     "the wrong way on the standard tasks and the right way on the novel-claim "
+     "subsets, and the mechanism is the length confound in miniature."),
+    (slide_statistics, SPEAKER_RESULTS,
+     "The statistical record — the one place this project is clearly ahead of "
+     "the literature. Every headline metric carries a 95% interval. The "
+     "advantage is coverage, not the strength of the guarantee."),
+    (slide_system, SPEAKER_LIMITATION,
+     "Speaker 5 takes over with the system in operation, then the limitations "
+     "and the conclusion. The eight stages are what one query actually goes "
+     "through."),
+    (slide_contributions, SPEAKER_LIMITATION,
+     "The contributions, and what they cost. The weakness is stated with equal "
+     "prominence: the head is fitted on 496 rows, and the repair loop has not "
+     "shown a measurable effect."),
+    (slide_conclusion, SPEAKER_LIMITATION,
+     "The conclusion: what was built, what was measured, what was found, and "
+     "what does not work yet. The next step is the verifier, not the "
+     "architecture — the NLI false-positive rate is the binding constraint."),
+    (slide_questions, SPEAKER_LIMITATION,
+     "Close and hand to questions. The numbers most likely to be asked about "
+     "are on the slide itself."),
 ]
 
 
@@ -1716,16 +2044,39 @@ def main() -> int:
     prs.slide_height = Inches(SLIDE_H)
 
     total = len(SLIDES)
-    for i, builder in enumerate(SLIDES, start=1):
+    for i, (builder, speaker, notes) in enumerate(SLIDES, start=1):
         builder(prs, facts)
+        slide = prs.slides[-1]
         if i not in (1, total):
-            slide = prs.slides[-1]
             add_page_number(
                 slide, i, total,
                 color=WHITE if getattr(slide, "_crisp_is_divider", False) else GREY,
             )
+        # The title and the questions slides are full-bleed, so the tag
+        # would sit on a coloured fill; the notes carry the speaker
+        # there instead.
+        if builder not in (slide_title, slide_questions):
+            add_speaker_tag(
+                slide, speaker,
+                color=WHITE if getattr(slide, "_crisp_is_divider", False) else ACCENT2,
+            )
+        add_notes(slide, notes)
 
-    prs.save(OUTPUT_PATH)
+    # PowerPoint locks the output file while it has it open, and a
+    # rebuild during a viva rehearsal would then fail on a PermissionError
+    # that has nothing to do with the deck.  Writing to a temporary file
+    # first and replacing the target means a locked deck is reported as
+    # such rather than crashing the build.
+    tmp = OUTPUT_PATH.with_suffix(".pptx.tmp")
+    prs.save(tmp)
+    try:
+        tmp.replace(OUTPUT_PATH)
+    except PermissionError:
+        tmp.unlink(missing_ok=True)
+        print(f"could not replace {OUTPUT_PATH}: it is open in PowerPoint. "
+              f"Close the deck and rebuild.")
+        return 1
+
     print(f"wrote {OUTPUT_PATH}  ({total} slides)")
     return 0
 
