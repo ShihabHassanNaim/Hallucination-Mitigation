@@ -322,6 +322,227 @@ value, reporting only agreement percentages of 75.1% and 60.3%.
 
 ---
 
+### 2.5.1 The benchmark record in full
+
+Table 2.4 gives each paper's evaluation set and headline number. That is
+enough to compare *what was measured* at a glance, but it collapses three
+separate facts into one row, and each of the three has to be stated on its
+own before a benchmark number can be quoted responsibly:
+
+1. **which datasets** were used, and **which split** of each;
+2. **how many examples** were actually scored — which is not always the
+   number the dataset's name implies;
+3. **what was fitted**, because a paper that trained a 4.7-million-example
+   model and a paper that fitted a 496-row logistic head are not producing
+   comparable evidence even when both report an F1.
+
+The three tables below therefore give the full benchmark record for all
+nineteen surveyed papers, followed by this project's own record set out on
+the same axes. Every figure was read from the paper's own full text. Where a
+paper does not state a quantity, the cell says **"not reported"** — that is
+a finding about the paper, not a blank space.
+
+#### 2.5.1.1 Datasets, splits and evaluation sizes
+
+**Table 2.4a — Every benchmark each paper was evaluated on, with the exact counts as stated**
+
+| System | Benchmarks / datasets | Evaluation size (exact counts as stated) |
+|---|---|---|
+| **This project** | HaluEval (QA), TruthfulQA (closed-book), RAGTruth | **1,000 rows each** — HaluEval 500 unique queries, TruthfulQA 500, RAGTruth **277**; label balance 500/500; n_bootstrap = 1,000 |
+| RAGChecker [38] | 10 domains: ClapNQ, NovelQA, RobustQA × 7, KIWI | **4,162 queries**; per-domain 71–511 queries; pairwise human label set **280 instances** |
+| FAVA [39] | FAVA detection set, 150-prompt source benchmark, FActScore biographies | **364** annotated passages at test (471 collected); source benchmark **300 responses** from 150 prompts; human eval **50 outputs** per system |
+| FActScore [40] | Human FActScore set; 13-subject automatic evaluation | **183 entities**; **549 prompts** (3 models × 183); **6,500 generations**; 500 biographies per subject |
+| RAGAS [41] | WikiEval | **50 instances** (one per Wikipedia page, three dimensions each) |
+| SAFE [42] | LongFact (Concepts + Objects, 38 topics) | **2,280 prompts**; main benchmark uses **250** LongFact-Objects; human set **496 pairs / 16,011 facts** |
+| AlignScore [43] | **22 datasets** (SummaC, TRUE, others) | **not reported in the paper** — per-dataset instance counts are absent |
+| CRAG [44] | PopQA, Biography, PubHealth, Arc-Challenge | PopQA test **1,399 queries**; the other three **not reported in the paper** |
+| Self-RAG [45] | PopQA, TriviaQA, PubHealth, ARC-C, Biography, ASQA | PopQA long-tail **1,399**; TriviaQA **11,313**; the other four **not reported in the paper** |
+| Sufficient Context [46] | FreshQA, Musique-Ans, HotPotQA | FreshQA **452**; Musique **500**; HotPotQA **500**; gold sufficiency set **115** |
+| A Stitch in Time [47] | Custom article generation; HotPotQA; false-premise QA | **150 topics** → **750 sentences**; Vicuna-13B 50 sentences; multi-hop QA **50**; false-premise **50** |
+| Hybrid Retrieval [48] | HaluBench (DROP, HaluEval, RAGTruth, FinanceBench, PubMedQA, COVIDQA) | HaluBench **13,867**; hallucination evaluation **300** (50 per source, 25 PASS / 25 FAIL); FAIL-only **125** |
+| Semantic Uncertainty [49] | CoQA, TriviaQA | CoQA **~8,000**; TriviaQA **8,000**; **10 samples** generated per question |
+| SelfCheckGPT [4] | WikiBio | **238 passages / 1,908 sentences**; two-annotator subset **201 sentences** |
+| Don't Hallucinate [50] | MMLU, K-Crosswords, HellaSwag, Propaganda, AmbigQA, ElectionQA23 | Test splits 200–1,007; **67–1,094** per dataset |
+| ARES [51] | KILT (NQ, HotpotQA, FEVER, WoW), SuperGLUE (MultiRC, ReCoRD), AIS | WoW **707**, CNN/DM **510**; PPI set **300**; mock-system baseline **1,350** labels |
+| Chain-of-Verification [52] | Wikidata, Wiki-Category, MultiSpanQA, longform biographies | **56 / 55 / 418** questions; biography count **not reported in the paper** |
+| FLARE [53] | 2WikiMultihopQA, StrategyQA, ASQA, WikiAsp | **500 / 229 / 500 / 500** — capped "due to the cost of running experiments" |
+| DRAGIN [54] | 2WikiMultihopQA, HotpotQA, IIRC, StrategyQA | **1,000 / 1,000 / 954 / 1,000** = **3,954** |
+| IRCoT [55] | HotpotQA, 2WikiMultihopQA, MuSiQue, IIRC | **500** test + **100** tuning per dataset; human error set **160**; human CoT set **80** |
+
+**What the spread tells us.** The smallest set in the survey is **115**
+examples (Sufficient Context's gold sufficiency set); the largest is
+**13,867** (HaluBench). This project's **1,000** sits in the middle of that
+range — and it is worth checking *what* is being counted, because the largest
+numbers are not always what they appear to be. HaluBench's 13,867 is a pool
+of retrieval documents, of which only **300** are scored for hallucination.
+Self-RAG's 11,313 is the full TriviaQA test set for a general
+question-answering task, not a hallucination benchmark. Semantic
+Uncertainty's 16,000 and FActScore's 6,500 are both larger than this
+project's, so **this project does not have the largest evaluation in this
+literature**, and no claim in this chapter says that it does.
+
+#### 2.5.1.2 Effective sample size and what was actually scored
+
+The raw counts in Table 2.4a are not mutually comparable, because a dataset's
+name and its scored sample are different quantities. The honest comparison is
+by *effective* evaluation size and by what the number is a score *of*.
+
+**Table 2.4b — Effective evaluation size, what is scored, and whether an interval is given**
+
+| System | Effective evaluation size | Scored for hallucination? | Reports CIs? |
+|---|---:|:-:|:-:|
+| Semantic Uncertainty [49] | 16,000 questions | general QA | ✗ |
+| FActScore [40] | 6,500 generations (549 prompts) | fact-level | ✗ |
+| RAGChecker [38] | 4,162 queries | ✓ | ✗ |
+| DRAGIN [54] | 3,954 questions | QA answer quality | ✗ |
+| Self-RAG [45] | 11,313 queries | general QA | ✗ |
+| Hybrid Retrieval [48] | 13,867 pool → **300 scored** | ✓ | ✗ |
+| **This project** | **1,000 rows / 500 unique q** (HaluEval, TruthfulQA) and **277 unique q** (RAGTruth) | ✓ | ✓ **all metrics** |
+| ARES [51] | 300 | ✓ | ✓ (PPI) |
+| FAVA [39] | 364 passages | ✓ | ✗ |
+| Sufficient Context [46] | 115 gold / 452–500 eval | ✓ | ✗ |
+| RAGAS [41] | 50 | ✓ | ✗ |
+| SAFE [42] | 250 (main) / 496 (human) | fact-level | p only |
+| AlignScore [43] | not stated | ✓ | ✗ |
+| CRAG [44] | 1,399 (PopQA) | answer factuality | ✗ |
+| SelfCheckGPT [4] | 238 passages / 1,908 sentences | sentence-level | ✗ |
+| Don't Hallucinate [50] | 200–1,094 | abstention | ✗ |
+| Chain-of-Verification [52] | 56 / 55 / 418 | claim-level | ✗ |
+| FLARE [53] | 500 | answer quality | ✗ |
+| IRCoT [55] | 500 × 4 datasets | answer quality | ±std |
+
+**Where this project stands.** It is *not* the largest evaluation in this
+survey. It **is** the largest evaluation among the systems that report
+uncertainty on their results — 500 unique queries against ARES's 300 — and
+every paper larger than this project publishes no interval at all, so their
+extra size buys a number nobody can check. Note also that this project's
+**277 unique RAGTruth queries** are fewer than ARES's and Hybrid Retrieval's
+300, so the per-dataset effective sizes are **500 / 500 / 277** and should
+always be quoted that way rather than as "1,000".
+
+#### 2.5.1.3 What each paper reported, and what it had to train to do it
+
+**Table 2.4c — Headline reported result, trained component, and training-data size**
+
+| System | Headline reported result (in the paper's own metric) | Trained? | Generator / verifier | Training-data size |
+|---|---|:-:|---|---|
+| **This project** | HaluEval ROC-AUC **0.9251** · TruthfulQA **0.6355** · RAGTruth **0.6127**; claim F1 0.8107 / 0.0 / 0.7269; mitigation Δ **−0.007** | **yes** | mDeBERTa-v3-base-xnli verifier (278M); BGE-M3 + BM25 + bge-reranker-v2-m3 | Fusion head fitted on **496 rows** (248 tune / 248 holdout) over 7 z-scored features |
+| RAGChecker [38] | Best system E5-Mistral+GPT-4: P **62.0** / R **53.0** / F1 **52.7**; human-human upper bound overall **70.09** Pearson | no | Llama3-70B claim checker; E5-Mistral-7B retriever; GPT-4 Turbo | — |
+| FAVA [39] | Detection **+22.1%** over ChatGPT (binary **+14.2%**); editing FActScore Δ **+4.4** (Alpaca-7B) to **+9.3** (Alpaca-13B); human eval **2.4** errors/response vs ChatGPT **1.9** | **yes** | Fine-tuned Llama2-Chat-7B tagger; Contriever-MSMARCO | **35,074 synthetic instances** (30,074 Wikipedia + 5,000 QA) |
+| FActScore [40] | Human FActScore: InstructGPT **42.5%**, ChatGPT **58.3%**, PerplexityAI **71.5%**; estimator error **<2%**; cross-estimator Pearson r = **0.99** | no | InstructGPT `text-davinci-003`; GTR retriever | — |
+| RAGAS [41] | Agreement with human preference — faithfulness **0.95**, answer relevance **0.78**, context relevance **0.70** | no | `gpt-3.5-turbo-16k`; `text-embedding-ada-002` | — |
+| SAFE [42] | SAFE–human agreement **72.0%**; re-adjudication SAFE correct in **76%** of 100 disputed cases; F1@64 GPT-4-Turbo **95.0**; cost **$0.19/response** vs $4.00 human | no | GPT-3.5-Turbo + Serper/Google Search | — (its 496 is a *human evaluation* set, not training) |
+| AlignScore [43] | SummaC AUC-ROC avg **87.4** (base) / **88.6** (large); TRUE AUC-ROC avg **86.3** / **87.4** | **yes** | RoBERTa-base 125M / RoBERTa-large 355M | **4.7M examples**, 15 datasets, 7 task families |
+| CRAG [44] | PopQA accuracy RAG **52.8** → CRAG **59.8** (SelfRAG-LLaMA2-7B); PubHealth **39.0** → **75.6**; retrieval evaluator accuracy **84.3** vs ChatGPT **58.0** | **yes** | LLaMA2-7B; fine-tuned T5-large (0.77B) retrieval evaluator | PopQA remainder of 14k (1,399 held out) |
+| Self-RAG [45] | PopQA 7B **54.9** / 13B **55.8**; PubHealth **72.4** / **74.5**; ARC-C **67.3** / **73.1**; Bio FactScore **81.2** / **80.2** | **yes** | Llama2-7B/13B generator + 7B critic; Contriever | Generator **145,619** instruction pairs; critic **4k–20k per reflection type** |
+| Sufficient Context [46] | Autorater F1 **0.935** / accuracy **0.930** (Gemini 1.5 Pro 1-shot); selective generation gains **+2–10%** correct answers; **>10%** for Gemma-27B on HotPotQA | partly (LoRA) | Gemini 1.5 Pro; FLAMe-RM-24B; TRUE-NLI T5-11B; LoRA on Llama-3.1-8B / Mistral-7B | **2,000** instances per dataset; **400** "I don't know" replacements |
+| A Stitch in Time [47] | Detection recall **~88%**; mitigation success **57.6%**; hallucination rate **47.4% → 14.53%** | no | GPT-3 `text-davinci-003`; Bing Search | — |
+| Hybrid Retrieval [48] | MAP@3 sparse **0.724** / dense **0.768** / hybrid **0.897**; NDCG@3 hybrid **0.915**; hallucination rate 4–22% per dataset | no | LLaMA-3-8B-Instruct; `all-mpnet-base-v2` | — |
+| Semantic Uncertainty [49] | AUROC — CoQA **0.77** (sem-entropy) vs **0.66** (distinct answers); TriviaQA **0.83** vs **0.79** | no | OPT-30B; DeBERTa-large clustering | — |
+| SelfCheckGPT [4] | Passage-level AUC-PR **87.33** (combination); Pearson **69.05**, Spearman **67.77** vs human labels | no (external checkpoints) | GPT-3 175B generator; roberta-large BERTScore; T5-large + Longformer | Component training sizes **not reported in the paper** |
+| Don't Hallucinate [50] | Beats the strongest baseline in **9 of 12** settings; average **+10.1%** reliable accuracy; maximum abstain-accuracy gain **+19.3%**; two-stage cut cuts the incorrect-answer rate by up to **56.6%** | partly (instruction-tuning) | Mistral-7B, LLaMA2-70B-chat, ChatGPT | One example per held-out question (1,000–1,094) |
+| ARES [51] | Context/answer relevance accuracy — NQ **79.3% / 97.2%**, HotpotQA **92.3% / 81.3%**, FEVER **88.4% / 78.5%**; **+59.3 / +14.4** points over RAGAS | **yes** | DeBERTa-v3-Large (304M) judges; FLAN-T5-XXL (11.3B) data generator | Synthetic count **not reported in the paper**; negatives balanced to positives |
+| Chain-of-Verification [52] | MultiSpanQA F1 **0.39 → 0.48** factored (**+23%**); biography FactScore **55.9 → 71.4** (**+28%**) | no | Llama 65B; FactScore checker "Llama + Retrieval + NP" | — |
+| FLARE [53] | 2WikiMultihopQA EM **51.0** / F1 **59.7** vs no-retrieval EM **28.2** / F1 **36.8** (**+22.8 EM**); StrategyQA EM **77.3** | no | GPT-3.5 `text-davinci-003` | — |
+| DRAGIN [54] | LLaMA-2-13B-chat — 2Wiki EM **0.304** / F1 **0.3931**; HotpotQA EM **0.314** / F1 **0.4238**; StrategyQA accuracy **0.689** | no | LLaMA2-Chat 7B/13B; Vicuna-13B-v1.5; BM25 | — |
+| IRCoT [55] | HotpotQA F1 **59.1 ± 0.9**, 2Wiki **66.5 ± 1.4**, MuSiQue **30.8 ± 0.2**, IIRC **42.5 ± 2.1** (Flan-T5-XXL); factual errors cut **50%** (HotpotQA) / **40%** (2Wiki) | no | GPT-3 `code-davinci-002` 175B; Flan-T5 base→XXL (11B) | — |
+
+**The training-data gap.** This project's head is fitted on **496 rows**.
+Self-RAG trains on **145,619** instruction pairs plus 4k–20k labels *per
+reflection type*; AlignScore on **4.7M**; FAVA on **35,074**; ARES on a
+synthetic corpus whose size the paper does not state. This is the single
+largest weakness in the fusion contribution, and it is a weakness in
+*quantity of training data*, not in the architectural claim — the same
+component that is fitted on 496 rows is the one that has to carry all six
+properties at once.
+
+#### 2.5.1.4 This project's own benchmark record, on the same axes
+
+**Table 2.4d — This project's headline metrics with their intervals**
+
+| Dataset | ROC-AUC (95% CI) | AUPR (95% CI) | Claim F1 | VSR | PR@90 (95% CI) | Rows / unique queries |
+|---|---|---|---|---|---|---|
+| **HaluEval** | **0.9251** [0.9113, 0.9401] | **0.9217** [0.9057, 0.9383] | 0.8107 (P 0.467 / R 0.810) | 0.701 [0.673, 0.726] | 0.7996 [0.7732, 0.8443] | 1,000 / 500 |
+| **TruthfulQA** (closed-book) | **0.6355** [0.6107, 0.6594] | **0.6450** [0.6174, 0.6750] | 0.0 (no corpus) | 1.000 [1.000, 1.000] | 0.5351 [0.5257, 0.5512] | 1,000 / 500 |
+| **RAGTruth** | **0.6127** [0.5494, 0.6581] | **0.6112** [0.5752, 0.6453] | 0.7269 (P 0.964 / R 0.626) | 0.315 [0.2455, 0.3837] | 0.5311 [0.5203, 0.5488] | 1,000 / 277 |
+
+Source files: `data/metrics_halueval.json`,
+`data/metrics_truthfulqa_closedbook.json` (the honest file — the other two
+TruthfulQA files are quarantined), `data/metrics_ragtruth_fitted.json`.
+`n_bootstrap = 1000` in all three.
+
+**Fusion head** (`data/detection_head_refit600.json`): fitted on **496 rows**
+(248 tune / 248 holdout), 7 components. Hold-out ROC-AUC **0.6185**
+[0.5371, 0.6943]; tune 0.7093; all 0.6609.
+
+**Mitigation** (`data/mitigation_results.json`): 500 rows / 250 unique
+queries; **16 regenerated** (8 unique queries), 484 kept, 86 guarded. On the
+**regenerated rows** (the only rows the rewrite actually touched):
+BERTScore Δ = **−0.0069**, CI95 [−0.0217, +0.0069], **p = 0.404**; ROUGE-L
+Δ = +0.0152, CI95 [−0.0135, +0.0477], p = 0.500. On **all 500 rows** the
+BERTScore Δ is **−0.00022**, CI95 [−0.00074, +0.00022], p = 0.439 — the
+rewrite is a no-op on the 484 kept rows, so the all-rows figure is
+mechanically near zero by construction. The quoted "−0.007" is the
+regenerated-rows figure, and the CI includes zero in both cases: the honest
+statement is *no measurable effect*, not *harmful*.
+
+**Latency** (detection path — retrieval + verification; the benchmark
+supplies the answer, so step 2 never calls the generator): HaluEval mean
+**4.18 s** (median 3.96 s, range 0.97–10.30 s); TruthfulQA mean **4.12 s**;
+RAGTruth mean **10.01 s** (median 6.65 s).
+
+#### 2.5.1.5 What the benchmark record establishes
+
+Four conclusions follow from Tables 2.4a–2.4d, and all four are stated
+against this project rather than in its favour.
+
+**The evaluation is not the largest, and the argument does not need it to
+be.** This project sits at 500 / 500 / 277 unique queries. Semantic
+Uncertainty (16,000), FActScore (6,500), Hybrid Retrieval (13,867) and
+Self-RAG (11,313) are larger on their face — but Hybrid Retrieval's figure
+is a retrieval pool of which 300 examples are scored, and Self-RAG's is an
+unfiltered QA test set rather than a hallucination benchmark. The defensible
+claim is the narrower one: this project is **the largest evaluation among
+systems that report uncertainty on their results**.
+
+**The metrics do not overlap, so most of Table 2.4c cannot be read as a
+ranking.** The surveyed papers report ROC-AUC, AUC-PR, accuracy, F1,
+FActScore, MAP@3, EM and rates of change, and these are not
+interchangeable. Semantic Uncertainty's AUROC of 0.83 on TriviaQA is a
+*detection* number but on a different dataset; FLARE's F1 of 59.7 is
+*answer quality* under retrieval, not detection; SelfCheckGPT's AUC-PR of
+87.33 is a PR curve, not a ROC curve. The one clean head-to-head anywhere in
+this literature is ARES against RAGAS, which report the same metric on the
+same datasets and differ by 59.3 and 14.4 percentage points — and it does not
+involve this project.
+
+**Statistical reporting is where the comparison is genuinely favourable,
+and it is favourable on coverage rather than on strength.** Seventeen of the
+nineteen report a point estimate and nothing else. ARES reports
+prediction-powered intervals, which are guarantee-backed but narrow (6.1–7.4
+points) because they condition on a 150–300-item human set; IRCoT reports
+standard deviations over three demonstration sets, which is descriptive
+rather than inferential. This project's intervals come from 1,000 bootstrap
+resamples over unique queries and cover every headline metric, which is a
+wider claim than any other paper in the set makes — and is also weaker than a
+distribution-free guarantee. The honest formulation is "coverage", not
+"strength of guarantee".
+
+**The training-data gap is the finding the benchmark record forces.** The
+architectural claim in Table 2.1 is a claim about what the system contains,
+and it is supported by the architecture. It is *not* supported by the
+training scale: the head that has to carry all six properties is fitted on
+496 rows against Self-RAG's 145,619 and AlignScore's 4.7M. The
+held-out ROC-AUC of 0.6185 is the number that generalises, and it is
+materially below the tune figure of 0.7093 — which is why the RAGTruth
+headline of 0.6127 is reported in-sample and the held-out figure is reported
+beside it. A reviewer who reads only the tables in this subsection should
+come away with three things and not four: the architecture is unprecedented
+in this literature, the evaluation is honest but not the largest, and the
+fitted head is the weak point.
+
+---
+
 ## 2.6 The literature on this project's three benchmarks
 
 The survey in Section 2.2 organises the literature by *architecture*. A
@@ -330,6 +551,16 @@ evaluates on — HaluEval [11], TruthfulQA [12] and RAGTruth [10] — asking a
 different question: **who has actually run a detection experiment on this
 benchmark, on how much data, and reporting which metric?** The two sweeps
 intersect only partially, and the union is what a reviewer will consult.
+
+Section 2.5.1 holds the benchmark record of the *nineteen surveyed
+systems* in full — datasets, splits, exact evaluation counts, effective
+sample size, what each paper reported, and what each had to train to report
+it — while this section holds the benchmark record of the *papers outside
+that survey* that evaluate on this project's three datasets. The two are
+different questions and are not interchangeable: a paper can appear here and
+not in Section 2.5.1 (it is not a pipeline with the same shape), and a
+paper can appear in Section 2.5.1 and not here (it never ran on HaluEval,
+TruthfulQA or RAGTruth).
 
 This section is deliberately adversarial towards this project. The three
 benchmarks are the ones on which the strongest published numbers are found,
@@ -841,7 +1072,12 @@ This chapter is derived from three repository documents. The working
 survey is `docs/related_pipeline_workflows.md`, which holds the per-paper
 workflow descriptions, the full statistical record, the measured stage-coverage
 counts, and the seven pre-answered reviewer objections from which the
-arguments here are drawn. The benchmark sweep in Section 2.6 is derived from
+arguments here are drawn. **The benchmark record in Section 2.5.1 — Tables
+2.4a, 2.4b and 2.4c for the nineteen surveyed systems, and Table 2.4d for
+this project — is derived from §3.10.1, §3.10.2, §3.10.3 and §3.10.5 of
+that same survey**, which holds the per-paper evaluation sets and sample
+sizes, the headline reported numbers, the models and training data, and this
+project's full statistical record. The benchmark sweep in Section 2.6 is derived from
 `Paper/ragtruth_comparison.md`, which holds every published paper that
 evaluates on RAGTruth with the verdicts computed against this project's
 confidence intervals, and from `Paper/halueval_papers.md`, which holds every
