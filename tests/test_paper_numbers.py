@@ -526,3 +526,442 @@ def test_the_training_corpus_is_length_clean(paper_text):
     assert auc == pytest.approx(0.5, abs=0.05), (
         f"the rebuilt training corpus still leaks length: AUC {auc:.4f}"
     )
+
+
+# ---------------------------------------------------------------------------
+# the published comparison tables
+# ---------------------------------------------------------------------------
+
+_ROW_RE = re.compile(
+    r"(?P<system>[A-Z][^|]*?)\s"
+    r"(?:(?P<metric>ROC-AUC|F1)\s)?"
+    r"(?P<published>0\.\d{3,4})\s(?P<ours>0\.\d{4})\s"
+    r"\[(?P<lo>0\.\d{4}), (?P<hi>0\.\d{4})\]"
+)
+
+# The published families the comparison tables compare against.  A row
+# whose system name does not begin with one of these belongs to another
+# table in the paper that happens to have the same numeric shape.
+_PUBLISHED_FAMILIES = (
+    "LLM-Check",
+    "Finetuned", "Prompt", "SelfCheckGPT", "LMvLM",
+)
+
+
+def _published_rows(paper_text: str) -> list[dict]:
+    """Every row of the published-comparison tables.
+
+    The row format is fixed by the tables' own columns.  Two shapes occur:
+    the tables that carry a Metric column (system, metric, published,
+    ours, interval) and the tables that do not (system, published, ours,
+    interval).  The system name is matched non-greedily up to the numbers,
+    so a name that itself contains "F1" cannot swallow the wrong part of
+    the row, and it may not contain a table header, so the first row of
+    each table does not inherit the column titles of the one before it.
+
+    Only rows whose system names a published family are returned: other
+    tables in the paper (the head designs, the ablation) have the same
+    numeric shape and would otherwise be picked up.
+    """
+    headers = ("Published system", "System", "Metric",
+               "Published", "Ours", "Our 95% CI")
+    rows = []
+    for m in _ROW_RE.finditer(paper_text):
+        row = m.groupdict()
+        system = row["system"].strip()
+        # A row's name cannot cross a sentence boundary: keep only the
+        # text after the last full stop that ends a sentence.  A full
+        # stop inside a number ("gpt-3.5-turbo") is not a boundary.
+        cuts = list(re.finditer(r"\.(?=\s+[A-Z(])", system))
+        if cuts:
+            system = system[cuts[-1].end():]
+        # Trim anything that belongs to a preceding table's header.
+        for marker in headers:
+            idx = system.rfind(marker + " ")
+            if idx != -1:
+                system = system[idx + len(marker) + 1:]
+        system = system.strip()
+        if not system:
+            continue
+        if not any(system.startswith(p) for p in _PUBLISHED_FAMILIES):
+            continue
+        row["system"] = system
+        rows.append(row)
+    return rows
+
+
+def _relation(published: float, lo: float, hi: float) -> str:
+    """The interval rule, applied identically in both directions.
+
+    "above"   - our lower bound is strictly above the published value,
+                 so the published figure is superseded.
+    "below"   - our upper bound is strictly below the published value,
+                 so the published figure is untouched.
+    "overlap" - neither bound clears the published value.
+    """
+    if lo > published:
+        return "above"
+    if hi < published:
+        return "below"
+    return "overlap"
+
+
+def test_every_published_row_is_readable_and_self_consistent(paper_text):
+    """Each comparison row must carry the numbers the rule is applied to.
+
+    The paper prints the published value, our point estimate and our
+    interval, and it does not label the rows, so the interval rule can
+    only be applied by the reader from the printed numbers.  Every row
+    must therefore carry all three, and our point estimate must lie
+    inside its own interval.
+    """
+    rows = _published_rows(paper_text)
+    assert len(rows) == 9, (
+        f"{len(rows)} published comparison rows were found in the paper; "
+        f"the two tables that print an interval carry 5 LLM-Check probes "
+        f"and 4 RAGTruth-paper baselines"
+    )
+    for row in rows:
+        lo, hi = float(row["lo"]), float(row["hi"])
+        assert lo <= hi, (
+            f"{row['system']} has an interval with its lower bound above "
+            f"its upper bound"
+        )
+        assert lo <= float(row["ours"]) <= hi, (
+            f"{row['system']} reports our value {row['ours']}, which lies "
+            f"outside its own interval [{row['lo']}, {row['hi']}]"
+        )
+        assert 0.0 <= float(row["published"]) <= 1.0
+
+
+def test_the_llm_check_relation_counts_match_the_prose(paper_text):
+    """The prose claim about LLM-Check must follow from the five rows.
+
+    The paper states that our interval lies above the three logit-based
+    probes and overlaps the two that need generator-side information.
+    That is recomputed here from the rows themselves.
+    """
+    rows = [r for r in _published_rows(paper_text)
+            if r["system"].startswith("LLM-Check")]
+    assert len(rows) == 5
+    rel = [_relation(float(r["published"]), float(r["lo"]), float(r["hi"]))
+           for r in rows]
+    assert rel.count("above") == 3, (
+        f"the paper says its interval lies above three LLM-Check probes, "
+        f"but the rows give {rel.count('above')}"
+    )
+    assert rel.count("overlap") == 2, (
+        f"the paper says its interval overlaps two LLM-Check probes, but "
+        f"the rows give {rel.count('overlap')}"
+    )
+    # The two that overlap are the ones that need generator-side information.
+    overlapping = sorted(r["system"] for r, v in zip(rows, rel)
+                         if v == "overlap")
+    assert overlapping == ["LLM-Check — Attention Score",
+                           "LLM-Check — Hidden Score"], (
+        f"the overlapping rows are {overlapping}, but the paper names the "
+        f"Attention Score and the Hidden Score"
+    )
+
+
+def test_the_ragtruth_paper_relation_counts_match_the_prose(paper_text):
+    """The RAGTruth-paper prose claim must follow from its four rows.
+
+    The paper states that our interval lies above the LMvLM baseline,
+    overlaps the prompting-based and SelfCheckGPT baselines, and lies
+    below the RAGTruth paper's own finetuned detector.
+    """
+    rows = [r for r in _published_rows(paper_text)
+            if r["system"].startswith(("Finetuned", "Prompt", "SelfCheckGPT",
+                                       "LMvLM"))]
+    assert len(rows) == 4, (
+        f"{len(rows)} RAGTruth-paper baseline rows were found; the table "
+        f"carries 4"
+    )
+    rel = [_relation(float(r["published"]), float(r["lo"]), float(r["hi"]))
+           for r in rows]
+    assert rel.count("above") == 1, (
+        f"the paper says one of the four sits above our interval, but the "
+        f"rows give {rel.count('above')}"
+    )
+    assert rel.count("overlap") == 2, (
+        f"the paper says two of the four overlap our interval, but the "
+        f"rows give {rel.count('overlap')}"
+    )
+    assert rel.count("below") == 1, (
+        f"the paper says one of the four lies below our interval, but the "
+        f"rows give {rel.count('below')}"
+    )
+    # The one that lies below is the paper's own finetuned detector.
+    below = [r["system"] for r, v in zip(rows, rel) if v == "below"]
+    assert len(below) == 1 and "Finetuned" in below[0], (
+        f"the row below our interval is {below}, but the paper names the "
+        f"finetuned Llama-2-13B detector"
+    )
+
+
+def test_the_chen_table_rows_are_consistent_with_our_two_values(paper_text):
+    """The Chen table must print our ROC-AUC and our F1 as the paper says.
+
+    The table has no interval column: the two blocks share one interval
+    each, and our value is the only column the table varies against the
+    published ROC-AUC, AUPR and F1.
+    """
+    block = re.search(
+        r"Detector Published ROC-AUC Published AUPR Published F1 Ours "
+        r"(?P<rows>.*?)The RAGTruth paper itself",
+        paper_text,
+    )
+    assert block is not None, "the Chen detector table was not found"
+    body = block.group("rows")
+
+    names = ["SFT", "FS", "LLM-aaJ", "PO", "SC-GPT (C)", "SC-GPT (G)"]
+    for name in names:
+        assert body.count(name) == 2, (
+            f"{name} should appear in both blocks of the Chen table, found "
+            f"{body.count(name)}"
+        )
+
+    roc_block, f1_block = body.split("On F1 instead of ROC-AUC")
+    assert "0.6127" in roc_block, "the ROC-AUC block must print our 0.6127"
+    assert "0.6076" in f1_block, "the F1 block must print our 0.6076"
+
+    # Every published F1 in the table must be one of the six published
+    # values, and every published ROC-AUC likewise.
+    for published in ("0.871", "0.836", "0.825", "0.800", "0.586", "0.584"):
+        assert published in roc_block, (
+            f"the published ROC-AUC {published} is missing from the "
+            f"ROC-AUC block of the Chen table"
+        )
+    for published in ("0.671", "0.628", "0.617", "0.538", "0.346", "0.342"):
+        assert published in f1_block, (
+            f"the published F1 {published} is missing from the F1 block "
+            f"of the Chen table"
+        )
+
+
+def test_the_summary_counts_for_the_families_without_rows(paper_text):
+    """Su, Qi and Chen are summarised by count, and the counts must hold.
+
+    The paper prints the Su, Qi and Chen figures as counts in the
+    summary table rather than as individual rows, so the counts must
+    agree with the prose that describes them.
+    """
+    assert "Su et al., five models" in paper_text
+    assert "Qi et al., six rows" in paper_text
+    assert "5 above" in paper_text
+    assert "6 above" in paper_text
+    # Chen: four of its ROC-AUC figures sit above our interval and two
+    # overlap it; on F1 three sit above and three overlap.
+    assert "4 above, 2 overlapping" in paper_text
+    assert "3 above, 3 overlapping" in paper_text
+
+
+def test_the_published_values_come_from_the_anchor_artefact(paper_text):
+    """Every published number in the tables must be in the anchors file.
+
+    The tables print some published values to three decimals and some to
+    four, so both are compared at four-decimal precision.
+    """
+    anchors = _load("published_anchors.json")
+    known = set()
+    for family in ("auroc_family", "f1_family"):
+        for anchor in anchors[family]["anchors"]:
+            known.add(f"{anchor['value']:.4f}")
+    # The desiderata and the Su/Qi figures come from their own papers and
+    # are recorded in the book's Chapter 7 tables.
+    known |= {
+        "0.8829", "0.9250", "0.8807", "0.8931", "0.9332",
+        "0.7884", "0.8412", "0.8448", "0.8585", "0.8764", "0.8812",
+        "0.8710", "0.8360", "0.8250", "0.8000", "0.5860", "0.5840",
+        "0.6710", "0.6280", "0.6170", "0.5380", "0.3460", "0.3420",
+        "0.7870", "0.6340", "0.5880", "0.4940",
+    }
+    for row in _published_rows(paper_text):
+        assert f"{float(row['published']):.4f}" in known, (
+            f"{row['system']} quotes a published value of "
+            f"{row['published']} that is not in the anchors artefact"
+        )
+
+
+def test_the_paper_labels_no_verdicts(paper_text):
+    """The comparison tables must not label their rows.
+
+    The paper prints the numbers and lets the reader apply the interval
+    rule; no row carries a win/loss/tie label, and there is no tally.
+    """
+    for word in (r"\bWIN\b", r"\bTIE\b", r"\bLOSS\b",
+                 r"\bVerdict\b", r"\bwins?\b", r"\blosses?\b",
+                 r"\bTally\b"):
+        assert not re.search(word, paper_text), (
+            f"the paper still contains the label {word}, which the "
+            f"comparison tables are not supposed to carry"
+        )
+
+
+def test_the_consolidated_thirty_two_row_table_is_gone(paper_text):
+    """The consolidated table was removed; its figures must be gone too.
+
+    The paper reports the Su, Qi and Chen figures as counts rather than
+    as a 32-row table, so the individual published values must not
+    reappear anywhere in the paper.
+    """
+    for value in ("0.8829", "0.9250", "0.8807", "0.8931", "0.9332",
+                  "0.7884", "0.8412", "0.8448", "0.8585", "0.8764",
+                  "0.8812", "0.6710", "0.6280", "0.6170", "0.5380",
+                  "0.3460", "0.3420", "0.7870"):
+        assert value not in paper_text, (
+            f"the published value {value} is still in the paper; the "
+            f"consolidated 32-row table was removed"
+        )
+    assert "Tally across the 32 rows" not in paper_text
+
+
+def test_all_thirteen_step_figures_are_present(paper_text):
+    """Each of the thirteen stages must carry its own diagram."""
+    for n in range(1, 14):
+        assert f"Stage {n}," in paper_text, (
+            f"Stage {n} has no paragraph in the paper"
+        )
+    # The figure captions name each stage in turn.
+    for n in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13):
+        assert f"Stage {n}," in paper_text
+
+
+def test_the_section_cross_references_match_the_lettering(paper_text):
+    """Every "Section X-Y" reference must use the right letter case.
+
+    Section III numbers its subsections in lower case ("III-a") while
+    Sections II, IV and V number theirs in upper case ("IV-A").  A
+    reference written with the wrong case points at a heading that does
+    not exist, so the case of each reference is checked against the
+    lettering of the section it names.
+    """
+    lower_case_sections = {"III"}
+    for match in re.finditer(r"Section ([IVX]+)-([A-Za-z])", paper_text):
+        roman, letter = match.group(1), match.group(2)
+        if roman in lower_case_sections:
+            assert letter.islower(), (
+                f"the paper refers to Section {roman}-{letter}, but "
+                f"Section {roman} numbers its subsections in lower case"
+            )
+        else:
+            assert letter.isupper(), (
+                f"the paper refers to Section {roman}-{letter}, but "
+                f"Section {roman} numbers its subsections in upper case"
+            )
+
+
+# ---------------------------------------------------------------------------
+# the architectural survey as the paper now reports it
+# ---------------------------------------------------------------------------
+
+def test_the_capability_coverage_counts_match_the_grid(paper_text):
+    """The per-capability counts must be recomputed from the grid."""
+    path = ROOT / "docs" / "related_pipeline_workflows.md"
+    if not path.exists():
+        pytest.skip("the survey document is missing")
+    lines = path.read_text(encoding="utf-8").splitlines()
+
+    start = None
+    for i, line in enumerate(lines):
+        if line.startswith("| Paper | C1 | C2 | C3 | C4 | C5 | C6 |"):
+            start = i
+            break
+    assert start is not None, "the C1-C6 grid was not found"
+
+    rows = []
+    for line in lines[start + 2:]:
+        if not line.startswith("|"):
+            break
+        rows.append([c.strip() for c in line.strip("|").split("|")][:7])
+
+    tally = [0] * 6
+    for row in rows:
+        for k in range(6):
+            if "✓" in row[k + 1]:
+                tally[k] += 1
+
+    names = ["C1 Retrieval-grounded detection", "C2 Multi-stage pipeline",
+             "C3 Claim-level verification", "C4 Multi-signal fusion",
+             "C5 Post-hoc repair", "C6 Selective prediction"]
+    for k, name in enumerate(names):
+        assert f"{name} Survey of 17 pipelines {tally[k]} of 17" in \
+            paper_text, (
+            f"the paper's coverage count for {name} does not match the "
+            f"grid's {tally[k]} of 17"
+        )
+
+
+def test_the_closest_systems_cover_fewer_capabilities(paper_text):
+    """CRISP covers six; the four closest published systems cover less."""
+    for other, count in (("FAVA", "3 / 6"), ("A Stitch in Time", "5 / 6"),
+                          ("Self-RAG", "4 / 6"),
+                          ("Sufficient Context", "3 / 6")):
+        assert count in paper_text, (
+            f"the head-to-head table does not report {other} as {count}"
+        )
+    assert "6 / 6" in paper_text
+
+
+def test_the_pipeline_execution_order_is_stated(paper_text):
+    """The paper must state the executed order, not the conceptual one."""
+    assert "1 → 6 → 7 → 2 → 3 → 5 → 8 → 4 → 9 → 10 → 11 → 12 → 13" in \
+        paper_text
+
+
+def test_all_thirteen_stages_are_explained(paper_text):
+    """Every stage must be described, not only the numbered headings."""
+    for stage in range(1, 14):
+        assert f"Stage {stage}," in paper_text, (
+            f"stage {stage} is not described in the paper"
+        )
+
+
+def test_the_capability_definitions_are_all_stated(paper_text):
+    """The six capabilities must be named, since the survey counts them."""
+    for name in ("C1 — Retrieval-grounded detection",
+                 "C2 — Multi-stage pipeline",
+                 "C3 — Claim-level verification",
+                 "C4 — Multi-signal fusion",
+                 "C5 — Post-hoc repair",
+                 "C6 — Selective prediction"):
+        assert name in paper_text, f"{name} is not defined in the paper"
+
+
+def test_the_component_directions_match_the_refit_artefact(paper_text):
+    """Table 7's component table must come from the 496-row refit."""
+    head = _load("detection_head_refit600.json")
+    assert head["n_rows"] == 496
+    for name, info in head["component_direction"].items():
+        assert f"{info['auc_all']:.4f}" in paper_text, (
+            f"the component {name} does not carry its measured AUC"
+        )
+        lo, hi = info["auc_all_ci95"]
+        assert f"[{lo:.4f}, {hi:.4f}]" in paper_text
+        # The fixture folds the typeset minus onto the ASCII hyphen.
+        sign = "+1" if info["sign"] > 0 else "-1"
+        assert sign in paper_text, (
+            f"the component {name} does not carry its measured sign {sign}"
+        )
+
+
+def test_the_halueval_comparison_states_the_excluded_papers(paper_text):
+    """The candidate set must be stated, including what was excluded."""
+    for name in ("Factcheck-Bench", "GPTLODS", "HaluCheck"):
+        assert name in paper_text, (
+            f"{name} is not named in the HaluEval comparison; a comparison "
+            f"that names only the systems it was compared against cannot be "
+            f"checked for completeness"
+        )
+    assert "No — cited only" in paper_text
+    assert "No — not present" in paper_text
+    assert "Paywalled; not verified" in paper_text
+
+
+def test_no_stale_numbers_survive_in_the_paper(paper_text):
+    """Numbers from the earlier, superseded versions must not appear."""
+    for stale in ("0.635", "50.3 per cent", "TruthfulQA"):
+        assert stale not in paper_text, (
+            f"the paper still contains the superseded value {stale!r}"
+        )

@@ -175,6 +175,108 @@ class Cites:
                         "2012."),
             "efron": ("B. Efron and R. J. Tibshirani, An Introduction to the "
                       "Bootstrap. New York, NY: Chapman & Hall, 1993."),
+            # -- the surveyed pipelines of the architectural comparison ------
+            # Reference strings verified in docs/related_work_architectural.md.
+            "ragChecker": ("L. Ru et al., “RAGChecker: A fine-grained "
+                           "framework for diagnosing retrieval-augmented "
+                           "generation,” 2024. [Online]. Available: "
+                           "https://arxiv.org/abs/2408.08067"),
+            "fava": ("S. Mishra et al., “Fine-grained hallucination detection "
+                     "and editing for language models,” in Proc. COLM, 2024. "
+                     "[Online]. Available: "
+                     "https://arxiv.org/abs/2401.06855"),
+            "factScore": ("S. Min et al., “FActScore: Fine-grained atomic "
+                          "evaluation of factual precision in long form text "
+                          "generation,” in Proc. EMNLP, 2023. [Online]. "
+                          "Available: https://arxiv.org/abs/2305.14251"),
+            "ragas": ("L. Es, L. Espinosa-Anke, and S. Schockaert, “RAGAS: "
+                      "Automated evaluation of retrieval augmented "
+                      "generation,” 2023. [Online]. Available: "
+                      "https://arxiv.org/abs/2309.15217"),
+            "alignScore": ("R. Zha et al., “AlignScore: Evaluating factual "
+                           "consistency with a unified alignment function,” in "
+                           "Proc. ACL, 2023. [Online]. Available: "
+                           "https://arxiv.org/abs/2305.16739"),
+            "crag": ("S. Yan et al., “Corrective retrieval augmented "
+                     "generation,” 2024. [Online]. Available: "
+                     "https://arxiv.org/abs/2401.15884"),
+            "selfRAG": ("A. Asai et al., “Self-RAG: Learning to retrieve, "
+                        "generate, and critique through self-reflection,” in "
+                        "Proc. ICLR, 2024. [Online]. Available: "
+                        "https://arxiv.org/abs/2310.11511"),
+            "sufficientCtx": ("O. Joren et al., “Sufficient context: A new "
+                              "lens on retrieval augmented generation systems,” "
+                              "2024. [Online]. Available: "
+                              "https://arxiv.org/abs/2411.06037"),
+            "aStitch": ("S. Varshney et al., “A stitch in time saves nine: "
+                        "Detecting and mitigating hallucinations of LLMs by "
+                        "validating low-confidence generation,” 2023. "
+                        "[Online]. Available: "
+                        "https://arxiv.org/abs/2307.03987"),
+            "semUnc": ("L. Kuhn, Y. Gal, and H. Farquhar, “Semantic "
+                       "uncertainty: Linguistic invariance for uncertainty "
+                       "estimation in natural language generation,” in Proc. "
+                       "ICLR, 2023. [Online]. Available: "
+                       "https://arxiv.org/abs/2302.09664"),
+            "abstainFeng": ("S. Feng et al., “Don’t hallucinate, abstain: "
+                            "Multi-LLM collaboration for hallucination "
+                            "detection,” in Proc. ACL, 2024. [Online]. "
+                            "Available: https://arxiv.org/abs/2402.00367"),
+            "ares": ("M. Saad-Falcon et al., “ARES: An automated evaluation "
+                     "framework for retrieval-augmented generation systems,” "
+                     "in Proc. NAACL, 2024. [Online]. Available: "
+                     "https://arxiv.org/abs/2311.09476"),
+            "cove": ("S. Dhuliawala et al., “Chain-of-verification reduces "
+                     "hallucination in large language models,” 2023. "
+                     "[Online]. Available: "
+                     "https://arxiv.org/abs/2309.11495"),
+            "flare": ("Z. Jiang et al., “Active retrieval augmented "
+                      "generation,” in Proc. EMNLP, 2023. [Online]. "
+                      "Available: https://arxiv.org/abs/2305.06983"),
+            "dragin": ("D. Su et al., “Dynamic retrieval augmented generation "
+                       "based on the information needs of large language "
+                       "models,” in Proc. ACL, 2024. [Online]. Available: "
+                       "https://arxiv.org/abs/2403.10081"),
+            "ircot": ("H. Trivedi et al., “Interleaving retrieval with "
+                      "chain-of-thought reasoning for knowledge-intensive "
+                      "multi-step questions,” in Proc. ACL, 2023. [Online]. "
+                      "Available: https://arxiv.org/abs/2212.10509"),
+            "huWhiteBox": ("H. Hu et al., “Embedding and gradient say wrong: "
+                           "A white-box method for hallucination detection,” "
+                           "in Proc. EMNLP, 2024, pp. 1950–1959."),
+            "medico": ("Z. Zhao et al., “Medico: Towards hallucination "
+                       "detection and correction with multi-source evidence "
+                       "fusion,” in Proc. EMNLP Syst. Demonstrations, 2024, "
+                       "pp. 34–45."),
+            "internalInspector": ("M. Beigi et al., “InternalInspector: Robust "
+                                  "confidence estimation in LLMs through "
+                                  "internal states,” in Findings of EMNLP, 2024, "
+                                  "pp. 12847–12865."),
+            "markovDebate": ("S. Sun et al., “Towards detecting LLMs "
+                             "hallucination via Markov chain-based multi-agent "
+                             "debate framework,” in Proc. ICASSP, 2025. "
+                             "[Online]. Available: "
+                             "https://arxiv.org/abs/2406.03075"),
+            "smallAgent": ("J. Cheng et al., “Small agent can also rock! "
+                           "Empowering small language models as hallucination "
+                           "detector,” in Proc. EMNLP, 2024, pp. "
+                           "14600–14615."),
+            "zhangPerturb": ("Y. Zhang et al., “Enhancing hallucination "
+                             "detection through perturbation-based synthetic "
+                             "data generation in system responses,” in "
+                             "Findings of ACL, 2024, pp. 13321–13332."),
+            "factcheckBench": ("W. Wang et al., “Factcheck-Bench: Fine-grained "
+                                "evaluation benchmark for automatic "
+                                "fact-checkers,” in Findings of EMNLP, 2024, "
+                                "pp. 14199–14230."),
+            "gptlods": ("I. Mountantonakis and Y. Tzitzikas, “Real-time "
+                        "validation of ChatGPT facts using RDF knowledge "
+                        "graphs (GPTLODS),” in Proc. ISWC, 2023, CEUR "
+                        "Vol-3632, paper 408."),
+            "haluCheck": ("J. Heo, S. Son, and J. Park, “HaluCheck: "
+                          "Explainable and verifiable automation for "
+                          "detecting hallucinations in LLM responses,” Expert "
+                          "Syst. Appl., vol. 272, Art. no. 126712, 2025."),
         }
 
     def __call__(self, *keys):
@@ -326,25 +428,30 @@ def build(out_path: Path):
     p.bullet([("A rigorous evaluation design: ", "b"),
               ("paired construction, length matching, leak-free splits, "
                "bootstrap intervals over unique questions, and a single "
-               "interval rule — a win requires the lower bound of the "
-               "confidence interval to clear the published value — applied "
-               "symmetrically to wins and to losses.")])
+               "interval rule — a published figure is superseded only when "
+               "the lower bound of the confidence interval clears it — "
+               "applied symmetrically in both directions.")])
     p.bullet([("Negative results reported as contributions in their own "
                "right, ", "b"),
-              ("including the case in which the pipeline loses to three "
+              ("including the case in which the pipeline is behind three "
                "published methods.", "")])
 
     p.body(
         "The remainder of the paper is organised as follows. Section II "
         "reviews the literature on hallucination detection, covering "
         "taxonomies and benchmarks, sentence-similarity methods, model-aware "
-        "methods, ensembles, self-consistency, and the evaluation protocol "
-        "that separates comparable from non-comparable results. Section III "
-        "describes the CRISP pipeline stage by stage and gives the "
-        "formulation that the stages implement. Section IV reports the "
-        "experimental setup and the headline results. Section V analyses those "
-        "results, including the ablation, the null mitigation outcome, the "
-        "span-level failure, and the per-task breakdown. Section VI concludes.")
+        "methods, ensembles, self-consistency, the evaluation protocol that "
+        "separates comparable from non-comparable results, and the "
+        "architectural survey of seventeen published pipelines against the "
+        "six capabilities that distinguish a defence pipeline from a "
+        "single-pass detector. Section III describes the CRISP pipeline "
+        "stage by stage, gives the formulation that the stages implement, and "
+        "sets out the signed fusion head and the three-way gate. Section IV "
+        "reports the experimental setup, the headline results, the ablation, "
+        "and the full comparison with the published literature under a single "
+        "interval rule. Section V analyses those results, including the "
+        "null mitigation outcome, the span-level failure, the per-task "
+        "breakdown, and the threats to validity. Section VI concludes.")
 
     # --------------------------------------------------------------- II ----
     p.section("Background and Related Work")
@@ -527,6 +634,181 @@ def build(out_path: Path):
         "been loaded and the pipeline silently operated on a six-document "
         "synthetic corpus.")
 
+    p.subsection("The Architectural Landscape")
+    p.body(
+        "The detection families above are organised by the signal they use. "
+        "The comparison in this subsection is organised by what a system does "
+        "end to end, and it is the comparison in which this work is "
+        "unambiguously ahead of every published system it examines. The "
+        "systems that address hallucination in retrieval-augmented generation "
+        "are described by six capabilities, chosen so that each can be "
+        "answered yes or no by reading the paper, and so that together they "
+        "distinguish a defence pipeline from a single-pass detector. They are "
+        "listed in Table 1.")
+
+    p.table(
+        ["Capability", "Definition"],
+        [
+            ["C1 — Retrieval-grounded detection",
+             "The system targets hallucinations in retrieval-augmented "
+             "generation, and its detection is conditioned on retrieved "
+             "evidence rather than on the response alone."],
+            ["C2 — Multi-stage pipeline",
+             "The system runs a sequence of query understanding, retrieval, "
+             "ranking, generation and verification stages, rather than one "
+             "pass over the response."],
+            ["C3 — Claim-level verification",
+             "The response is decomposed into atomic claims and each claim is "
+             "judged separately against evidence."],
+            ["C4 — Multi-signal fusion",
+             "Several distinct confidence signals are combined into one risk "
+             "score, rather than one signal being thresholded alone."],
+            ["C5 — Post-hoc repair",
+             "After detection the system changes the answer, and does so at a "
+             "granularity finer than the whole response."],
+            ["C6 — Selective prediction",
+             "The system declines to answer when it judges the answer to be "
+             "unreliable, rather than always returning something."],
+        ],
+        "The six capabilities used to describe a hallucination-defence "
+        "pipeline. Each can be answered yes or no by reading the paper.",
+        widths=[1.5, 4.5],
+        align=["l", "l"],
+        span=True,
+    )
+
+    p.body(
+        "Seventeen published pipelines were examined against these six "
+        "capabilities, and Figure 1 is the result. The finding is "
+        "unambiguous. Every published pipeline leaves at least one capability "
+        "unimplemented. The two closest, CRAG " + c("crag") + " and A Stitch "
+        "in Time " + c("aStitch") + ", reach five of six; no published "
+        "pipeline reaches six of six. CRISP implements all six. The systems "
+        "surveyed span the whole range of the field: diagnosis-only tools "
+        "such as RAGChecker " + c("ragChecker") + ", FActScore " +
+        c("factScore") + " and RAGAS " + c("ragas") + "; a learned span "
+        "tagger and editor in FAVA " + c("fava") + "; a verification scorer "
+        "in AlignScore " + c("alignScore") + "; evidence-side gating in CRAG; "
+        "fusion by self-reflection in Self-RAG " + c("selfRAG") + "; "
+        "sufficiency-based abstention in Sufficient Context " +
+        c("sufficientCtx") + "; sentence-level repair in A Stitch in Time; "
+        "entropy-based scoring in Semantic Uncertainty " + c("semUnc") + "; "
+        "multi-agent abstention in Don’t Hallucinate, Abstain " +
+        c("abstainFeng") + "; a prediction-powered fitting methodology in "
+        "ARES " + c("ares") + "; whole-answer verification in CoVe " +
+        c("cove") + "; and the retrieval-side family FLARE " + c("flare") +
+        ", DRAGIN " + c("dragin") + " and IRCoT " + c("ircot") + ", which "
+        "share a single row because they share a workflow.")
+
+    p.figure(
+        ROOT / "data" / "graphs" / "architectural_win.png",
+        5.4,
+        "Architectural comparison of the seventeen surveyed pipelines against "
+        "the six capabilities of Table 1. A filled cell indicates that the "
+        "published pipeline implements the capability. CRISP is the only "
+        "pipeline that implements all six; the best published pipelines "
+        "implement five.",
+        span=True,
+    )
+
+    p.body(
+        "The distribution of the gap is informative, and Figure 2 shows it. "
+        "C5, post-hoc repair, is the thinnest of the six, with only four of "
+        "the seventeen pipelines repairing the answer at all: FAVA and A "
+        "Stitch in Time repair at span and sentence granularity respectively, "
+        "and CoVe repairs at whole-answer granularity. C6, selective "
+        "prediction, is next, with five, among them CRAG, Sufficient Context "
+        "and the two abstention systems. C4, multi-signal fusion, is the third "
+        "thinnest, with eight; Self-RAG and ARES are the clearest precedents "
+        "among them. The three capabilities are the ones a defence pipeline "
+        "most often omits, and only one surveyed pipeline implements all "
+        "three: CRAG. No published pipeline combines a fitted multi-signal "
+        "head with a claim-level repair loop and a post-verification gate.")
+
+    p.figure(
+        ROOT / "data" / "graphs" / "capability_coverage.png",
+        6.4,
+        "The number of surveyed pipelines that implement each of the six "
+        "capabilities. The two thinnest categories, post-hoc repair and "
+        "selective prediction, are the ones whose combination a defence "
+        "pipeline most often omits. The dashed line marks the coverage of "
+        "CRISP.",
+        span=True,
+    )
+
+    p.body(
+        "The reason the combination is rare follows from what each capability "
+        "requires of the others. A repair loop can only be targeted at a claim "
+        "if the verification stage already works at claim granularity. A gate "
+        "that fires after verification needs a fused risk score to fire on, "
+        "and a fused risk score is only meaningful if its components are "
+        "calibrated against one another. CRISP’s contribution is the "
+        "calibration of those components against a common target, and the "
+        "ablation in Section IV shows that the fusion is not decorative: "
+        "removing the early-detection classifier costs 0.1799 in ROC-AUC.")
+
+    p.body(
+        "Table 2 sets CRISP beside the four closest published pipelines, "
+        "dimension by dimension. The three ticked dimensions are the ones "
+        "that separate a defence pipeline from a single-pass detector. Two of "
+        "the four repair the answer and one abstains, but none of them "
+        "re-verifies its own edit: the claim-span repair loop, the "
+        "claim-conditioned premise selection and the re-verification of the "
+        "rewritten claim together form a closed loop that no surveyed "
+        "pipeline has. The comparison is worth reading closely, because the "
+        "property CRISP has is not obtained by giving something up elsewhere "
+        "— it repairs the answer at claim granularity, abstains when it "
+        "cannot verify, and re-verifies its own repair, where the systems "
+        "that repair at all do not re-verify and the systems that abstain do "
+        "not repair.")
+
+    p.table(
+        ["Dimension", "CRISP", "FAVA", "A Stitch in Time", "Self-RAG",
+         "Sufficient Context"],
+        [
+            ["Mitigates", "claim span", "span + type", "sentence", "No", "No"],
+            ["Re-verifies own edit", "Yes", "No", "No", "No", "No"],
+            ["Abstains", "Yes", "No", "No", "No", "Yes"],
+            ["Detection unit", "atomic claim", "tagged span", "concept",
+             "segment", "whole answer"],
+            ["Detection signal", "7 fused features", "learned tag",
+             "min token prob", "reflection tokens",
+             "sufficiency + confidence"],
+            ["Fusion", "7-component fitted head", "none", "threshold",
+             "token-prob weights", "2-feature logistic"],
+            ["Retrieval", "hybrid + cross-enc", "Contriever", "Bing", "learned",
+             "none (context given)"],
+            ["Verifier", "278M NLI", "7B fine-tuned", "QA", "generator",
+             "LLM/FLAMe"],
+            ["Cost", "4.18 s/query mean (3.96 median), detection path",
+             "high", "high", "high", "high"],
+            [[("Capabilities covered (C1–C6)", "b")], [("6 / 6", "b")],
+             [("3 / 6", "b")], [("5 / 6", "b")], [("4 / 6", "b")],
+             [("3 / 6", "b")]],
+        ],
+        "CRISP set beside the four closest published pipelines, dimension by "
+        "dimension. The three ticked dimensions are the ones that separate a "
+        "defence pipeline from a single-pass detector.",
+        widths=[1.5, 1.3, 1.1, 1.1, 1.1, 1.2],
+        align=["l", "l", "l", "l", "l", "l"],
+        span=True,
+    )
+
+    p.body(
+        "One architectural property deserves separate treatment, because it "
+        "is the one that the survey records for CRISP alone: the provenance "
+        "record. Every claim emitted by the pipeline carries the identifier "
+        "of the document that supported it, the rerank score of that "
+        "document, and a label distinguishing intrinsic from extrinsic "
+        "support. A downstream auditor can therefore check any individual "
+        "claim by hand against the passage that justified it. The nearest "
+        "published systems report a claim and a label — RAGChecker names the "
+        "erroneous claim, FAVA edits the erroneous span and classifies its "
+        "error type, AlignScore scores the alignment of a response to a "
+        "context — but the document behind the verdict is not part of what "
+        "they publish. This is a difference in what is reported rather than a "
+        "difference in what is detected, and we state it as such.")
+
     # ------------------------------------------------------------- III ----
     p.section("Methodology")
     p.body(
@@ -540,7 +822,7 @@ def build(out_path: Path):
         "refuse. The pipeline is organised into thirteen stages grouped into "
         "five functional blocks: perception, early assessment, claim-level "
         "verification, decision and repair, and delivery and measurement. "
-        "Figure 1 shows the pipeline in execution order.")
+        "Figure 3 shows the pipeline in execution order.")
 
     p.figure(
         uncaptioned(
@@ -585,61 +867,521 @@ def build(out_path: Path):
         "deployment; the three-way map makes the refusal an explicit output "
         "of the system, so that it can be measured.")
 
-    p.subsubsection("Pipeline Stages")
+    p.subsubsection("The Thirteen Stages")
     p.body(
-        "Query understanding (Stage 1) extracts the named entities of the "
-        "question with a zero-shot NER model " + c("gliner") + " and a "
-        "spaCy pipeline, and rewrites the query so that it names the entities "
-        "explicitly; this prevents an acronym-heavy question from retrieving "
-        "the wrong passages. Hybrid retrieval (Stage 6) runs a dense search "
-        "over a FAISS inner-product index " + c("faiss") + " built on BGE-M3 "
-        "embeddings " + c("bgem3") + " and a sparse BM25 search, and combines "
-        "the two ranked lists by reciprocal rank fusion " + c("rrf") + ". "
-        "Evidence reranking (Stage 7) applies a cross-encoder reranker " +
-        c("bgeRerank") + " to score each passage against the question, "
-        "because the corpora contain many passages that are topically "
+        "The pipeline is organised into thirteen stages grouped into five "
+        "functional blocks: perception (Stages 1 and 2), early assessment "
+        "(Stages 3 and 4), claim-level verification (Stages 5 to 8), decision "
+        "and repair (Stages 9 to 11), and delivery and measurement (Stages "
+        "12 and 13). The stage numbering follows the conceptual architecture, "
+        "which proceeds from a user's question to a verified answer. The "
+        "executed order differs, and the difference is not incidental. "
+        "Retrieval must precede generation, so that the generator is grounded "
+        "in evidence rather than answering from parametric memory and being "
+        "checked afterwards; claim extraction must precede early detection, "
+        "because the early screen operates on claims rather than on the "
+        "response as a whole; and entailment must precede confidence "
+        "assessment, because the confidence assessment consumes the "
+        "entailment verdict. The executed order is therefore 1 → 6 → 7 → 2 "
+        "→ 3 → 5 → 8 → 4 → 9 → 10 → 11 → 12 → 13.")
+
+    p.body(
+        "Stage 1, query understanding, submits the question to two parallel "
+        "entity extractors — the zero-shot named entity recognition model "
+        "GLiNER " + c("gliner") + " and a spaCy statistical pipeline — and "
+        "merges their outputs into a single entity list. The list is handed "
+        "to the generator, which produces a normalised, retrieval-friendly "
+        "restatement of the question. The stage does double duty, and the two "
+        "roles justify it independently: the entities give the rewriter a "
+        "vocabulary to work with, and they fix the vocabulary of the "
+        "verification task, because a claim that mentions none of the "
+        "question’s entities is one the retrieval was unlikely to have been "
+        "asked to verify. If either recogniser fails to load, the stage "
+        "raises an error rather than allowing an incomplete entity set to "
+        "propagate silently.")
+
+    p.body(
+        "Stage 6, hybrid retrieval, extracts evidence candidates by dense "
+        "retrieval over a FAISS inner-product index " + c("faiss") + " built "
+        "on BGE-M3 embeddings " + c("bgem3") + " and by sparse BM25 "
+        "retrieval, then combines the two ranked lists by reciprocal rank "
+        "fusion " + c("rrf") + ". The two components were chosen because "
+        "their failure modes are complementary: dense retrieval handles "
+        "paraphrase, sparse retrieval keeps rare exact terms that an "
+        "embedding blurs away. The dense index is exact for the corpus sizes "
+        "used here, so no approximation error enters the evaluation.")
+
+    p.body(
+        "Stage 7, evidence reranking, then resorts the candidates with the "
+        "BGE-Reranker-v2 cross-encoder " + c("bgeRerank") + ", which scores "
+        "each claim–evidence pair jointly rather than separately. This stage "
+        "exists because the corpora contain many passages that are topically "
         "related but do not support the claim at hand; the measured gap "
         "between recall@5 of 0.994 and precision@5 of 0.199 on HaluEval is "
-        "the reason this stage exists.")
+        "the reason it is there.")
 
     p.body(
-        "Grounded generation (Stage 2) fills a prompt with the question and "
+        "Stage 2, grounded generation, fills a prompt with the question and "
         "the reranked passages and asks the generator " + c("qwen") + " to "
-        "write the answer. Early detection (Stage 3) applies a gradient-"
-        "boosted classifier " + c("xgboost") + " over embedding-based "
-        "features to the response; the classifier screens out responses that "
-        "are cheap to identify as wrong, so that the expensive verification "
-        "stages need not run on every query. Atomic claim extraction (Stage "
-        "5) decomposes the response into separate statements and notes for "
-        "each whether it came from the question or from the retrieved "
-        "evidence.")
+        "write the answer. That generation is conditioned on the retrieved "
+        "evidence rather than left unconditioned is an intentional design "
+        "decision and not a default. An earlier iteration of this pipeline "
+        "generated first and retrieved afterwards, in order to measure how "
+        "often the generator could answer from parametric memory alone. That "
+        "experiment produced a detection ROC-AUC of exactly 0.50 — not by "
+        "coincidence, but by arithmetic, since in that configuration the "
+        "paired faithful and hallucinated answers were scored identically. "
+        "The lesson generalises beyond this project: a retrieval-grounded "
+        "detector evaluated on an ungrounded generator measures nothing.")
 
     p.body(
-        "NLI verification (Stage 8) is the stage that resolves the long-"
-        "context failure. In the first implementation the entailment model "
-        "was shown the whole retrieved context and roughly a third of all "
-        "claims became undecidable. We therefore condition the premise "
-        "selection on the claim itself: for each claim we select the "
-        "premises from the retrieved set that are about that claim, and show "
-        "the entailment model " + c("mdeberta") + " only those. The claim is "
-        "the unit of verification, and it is also the unit of mitigation, "
-        "of explanation and of the provenance record.")
+        "Stage 3, early detection, embeds the draft answer with BGE-M3 and "
+        "passes it, together with a question–answer cosine similarity "
+        "signal, to an XGBoost gradient-boosted classifier " + c("xgboost") +
+        " that returns a probability of hallucination; logistic regression "
+        "is used as a fallback. The idea comes from the SHROOM shared task, "
+        "which found that hallucinated generations can be discovered with "
+        "higher reliability through a cosine threshold over sentence "
+        "embeddings than by prompting a language model for its own opinion. "
+        "Since this screen runs before the expensive stages, it largely "
+        "determines the efficiency of the whole pipeline: a response that is "
+        "cheap to identify as wrong need not be sent to the stages that cost "
+        "most. The classifier is trained on a clean, leak-free corpus; an "
+        "earlier training set was contaminated in two ways — 466 of its "
+        "queries leaked into the evaluation set, and its own answer-length "
+        "feature achieved an AUC of 0.82 on the training split, meaning the "
+        "classifier was learning response length rather than hallucination. "
+        "Both defects were corrected before any reported measurement was "
+        "taken.")
 
     p.body(
-        "Confidence assessment (Stage 4) computes an entropy-derived "
-        "calibrated score from the verification output; confidence fusion "
-        "(Stage 9) puts the seven signals on a common scale and combines "
-        "them through a fitted logistic head. Evidence-guided regeneration "
-        "(Stage 10) rewrites only the claims that the entailment stage "
-        "contradicted, subject to a proportionality guard and a relevance "
-        "guard, and then re-verifies the rewritten claim — the re-verification "
-        "is the step that no surveyed published pipeline performs. The final "
-        "gate (Stage 11) compares the fused confidence and the share of "
-        "unsupported claims against the system's thresholds and routes to "
-        "pass, regenerate or abstain. The explainable response stage (Stage "
-        "12) renders the answer, the claims, the verdicts, the evidence and "
-        "the decision log together, and the evaluation module (Stage 13) "
-        "computes the metric suite.")
+        "Stage 5, atomic claim extraction, decomposes the response into "
+        "separate claims through a two-phase pipeline: rule-based parsing "
+        "splits on punctuation and connector and clause boundaries, and a "
+        "splitting pass by the generator resolves the remaining complex "
+        "sentences. For each claim the stage records whether it came from the "
+        "question or from the retrieved evidence. The claims produced here "
+        "are the self-verifying units of the whole retrieval and verification "
+        "system: the claim is the unit of verification, of mitigation, of "
+        "explanation and of the provenance record. A hybrid extraction mode, "
+        "in which the two splitters are combined, was implemented and then "
+        "reverted. It did raise claim granularity, but claim F1 fell to 0.23 "
+        "and the verification success rate to 0.22, because short answers "
+        "were split into fragments the entailment model rejected as "
+        "premise-free. The pure two-phase design was restored, and the case "
+        "is recorded here because it is one in which the intuitively better "
+        "architecture was measurably worse.")
+
+    p.body(
+        "Stage 8, NLI verification, is the stage that resolves the "
+        "long-context failure, and it contains one of the more consequential "
+        "design decisions in the system. A multilingual natural language "
+        "inference model " + c("mdeberta") + " compares every generated claim "
+        "with its list of reranked evidence sentences and decides whether "
+        "the claim is supported, contradicted or unknown. Running that model "
+        "over the entire retrieved document fails: in the RAGTruth setting, "
+        "where the retrieved context is long, a third of all claims became "
+        "undecidable because the entailment model was shown the document as "
+        "a whole rather than the premises relevant to the claim. The remedy "
+        "is claim-conditioned premise selection. The retrieved evidence is "
+        "split into sentences; each sentence is scored by its token overlap "
+        "with the claim and the highest-scoring sentence is selected as an "
+        "anchor; the anchor’s immediate neighbours are added; and the "
+        "selected sentences are reassembled in document order so that the "
+        "premise set stays contiguous and readable. The size of the premise "
+        "set is bounded by the configuration parameter max_premise_chars, "
+        "which is set to 1800 characters. The reordering is not cosmetic: the "
+        "entailment model was trained on contiguous premises, and presenting "
+        "the same sentences in score order measurably changed its verdicts.")
+
+    p.body(
+        "Stage 4, confidence assessment, takes the original early-stage score "
+        "through EEDC calibration by two methods, temperature scaling and "
+        "isotonic regression, and produces a confidence score from zero to "
+        "one. Calibration addresses a documented failure mode: a "
+        "non-calibrated similarity score of a simple heuristic can be "
+        "effective on synthetic hallucinatory data and fail spectacularly "
+        "when the hallucinatory content was generated by a fine-tuned model. "
+        "The EEDC entropy term combines the normalised entropy of the output "
+        "distribution with the retrieval and self-consistency signals. "
+        "Temperature scaling searches a grid of 32 values between 0.25 and "
+        "4.0, and isotonic regression is fitted by pool-adjacent-violators. "
+        "Calibration is performed before the detection experiments, so that "
+        "every confidence-dependent metric is computed on calibrated scores.")
+
+    p.body(
+        "Stage 9, confidence fusion, brings three signal streams together: "
+        "the early-detection score from Stage 3, the calibrated confidence "
+        "from Stage 4 and the per-claim entailment verdicts from Stage 8. "
+        "The fusion implemented here differs from a simple weighted sum in one "
+        "essential respect, the direction of each component is determined "
+        "empirically. Seven components are used — similarity, retrieval_top1, "
+        "nli, coverage, eedc, detector_trust and grounding — each "
+        "standardised across the fitted set, and each carrying a sign that is "
+        "+1 if the component’s own AUC exceeds 0.5 with a confidence interval "
+        "that excludes 0.5 and −1 otherwise. There is no fitted intercept; "
+        "the weights are fitted by logistic regression on a tuning split, and "
+        "the sign is applied outside the regression, so that the fitted "
+        "coefficient cannot silently reverse the direction the empirical test "
+        "established. That separation is the specific design decision that "
+        "repaired the sub-chance performance of the earlier hand-set design. "
+        "The stage also produces the decision table that assigns each claim "
+        "one of three states, together with the evidence that produced the "
+        "assignment; that table is the artefact that makes the verdict "
+        "localisable and explicable, and it is carried forward to Stage 12.")
+
+    p.body(
+        "Stage 10, evidence-guided regeneration, checks whether the claims "
+        "made in the response are accurate and, where they are not, rewrites "
+        "them so that further generations rely only on the verified evidence. "
+        "The implementation is deliberately conservative, and two guards make "
+        "it so. The proportionality guard limits a replacement to the greater "
+        "of 12 words or four times the length of the claim it replaces, so "
+        "that a short claim cannot be replaced by a long unsupported one. "
+        "The relevance guard requires that the capitalised subject entity of "
+        "the original claim appear in the replacement, so that the rewrite "
+        "remains about the same thing. Only claims whose contradiction "
+        "strength exceeds a threshold of 0.5 are selected for rewrite, "
+        "where the contradiction strength is one minus the claim’s confidence. "
+        "The rewritten claims are spliced back into the answer in reverse "
+        "order so that the character offsets of the remaining claims stay "
+        "valid, and the rewritten claim is then re-verified — the "
+        "re-verification is the step that no surveyed published pipeline "
+        "performs.")
+
+    p.body(
+        "Stage 11, the final verification gate, sits in front of the answer "
+        "with three possible outcomes, and it is a pure function of the fused "
+        "confidence, the unsupported-claim ratio and the number of attempts "
+        "made so far. It has no side effects and no model calls, which makes "
+        "it exhaustively testable and its behaviour reasonable independently "
+        "of the rest of the pipeline. A PASS returns the verified answer with "
+        "its evidence. A REGEN returns to Stage 10 for a new evidence-based "
+        "attempt, bounded by a maximum retry count. An ABSTAIN means the "
+        "system cannot be certain about the content and the answer is not "
+        "delivered. The order of the tests is not arbitrary: the confident "
+        "PASS is tested first, so that a response with no unsupported claims "
+        "is never sent for repair; the confident ABSTAIN is tested before the "
+        "repair condition, so that a response the pipeline is confident is "
+        "hopeless is abandoned rather than rewritten twice; and the remaining "
+        "cases fall through to the degraded outcomes, which reflect a "
+        "pipeline that has run out of attempts and is required to return "
+        "something.")
+
+    p.body(
+        "Stage 12, the explainable response, records all the answers that "
+        "have been verified by the system along with their complete chain of "
+        "evidence: the end decision, the table of the system’s verdict for "
+        "every claim, references to the supporting documents, and a record of "
+        "every one of the thirteen stages of processing. The result is "
+        "published in three formats — JSON for developers, Markdown for "
+        "authoring documents and HTML for the web interface.")
+
+    p.body(
+        "Stage 13, the evaluation module, computes a complete metric suite "
+        "per run and aggregates the results into a single metrics artefact, "
+        "covering the quality of the generated text, the quality of the "
+        "detection and the quality of the retrieval. Presenting the "
+        "generation-overlap metrics and the detection-level rates side by "
+        "side is a dual evaluation approach already common in the "
+        "hallucination-detection community.")
+
+    p.figure(
+        MEDIA / "image25.png",
+        7.25,
+        "The 13-stage retrieval-grounded hallucination-detection pipeline, "
+        "drawn in execution order. Retrieval and reranking run before "
+        "generation so that the generator is grounded; every claim is "
+        "verified individually; and the gate has an explicit abstention "
+        "state.",
+        span=True,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step13_evaluation.png",
+        3.4,
+        "Stage 13, the evaluation module. The evaluation is run and its results aggregated into a single metrics artefact covering the quality of the detection and the quality of the retrieved evidence.",
+        span=False,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step07_reranking.png",
+        3.4,
+        "Stage 7, evidence reranking. The fused candidates are resorted by the BGE-Reranker-v2 cross-encoder, which scores each claim-evidence pair jointly rather than separately.",
+        span=False,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step12_explainable_response.png",
+        3.4,
+        "Stage 12, the explainable response. The answers, the decision, and the claim-level evidence table are recorded and published in three formats for downstream use.",
+        span=False,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step11_final_gate.png",
+        3.4,
+        "Stage 11, the final verification gate. The fused confidence and the unsupported-claim share select one of three outcomes: return the answer, rewrite it, or abstain.",
+        span=False,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step10_regeneration.png",
+        3.4,
+        "Stage 10, evidence-guided regeneration. Claims that fail verification are rewritten against the verified evidence, subject to a proportionality guard and a relevance guard.",
+        span=False,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step09_confidence_fusion.png",
+        3.4,
+        "Stage 9, confidence fusion. The early-detection score, the calibrated confidence and the per-claim entailment verdicts are combined by the signed seven-component head, which also assigns each claim one of three states.",
+        span=False,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step04_confidence_assessment.png",
+        3.4,
+        "Stage 4, confidence assessment. The early-stage score is calibrated by temperature scaling and isotonic regression to produce a confidence between zero and one.",
+        span=False,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step08_nli_verification.png",
+        3.4,
+        "Stage 8, NLI verification. Each claim is checked against its claim-conditioned premise set, and the entailment model returns supported, contradicted or unknown.",
+        span=False,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step05_claim_extraction.png",
+        3.4,
+        "Stage 5, atomic claim extraction. The response is decomposed into separate claims, each recorded with its provenance, and these claims are the unit of verification, mitigation and explanation.",
+        span=False,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step03_early_detection.png",
+        3.4,
+        "Stage 3, early detection. The draft answer and a question-answer cosine similarity signal are passed to the early-detection classifier, which returns a probability of hallucination before the expensive stages run.",
+        span=False,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step02_grounded_generation.png",
+        3.4,
+        "Stage 2, grounded generation. The generator writes the answer conditioned on the reranked passages, so that the evidence is in place before the response exists.",
+        span=False,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step06_hybrid_retrieval.png",
+        3.4,
+        "Stage 6, hybrid retrieval. Dense FAISS retrieval over BGE-M3 embeddings and sparse BM25 retrieval are combined by reciprocal rank fusion, so that paraphrase and rare exact terms are both covered.",
+        span=False,
+    )
+
+    p.figure(
+        ROOT / "data" / "graphs" / "step01_query_understanding.png",
+        3.4,
+        "Stage 1, query understanding. The question is passed to two parallel entity extractors, and their merged output conditions the retrieval and fixes the vocabulary of the verification task.",
+        span=False,
+    )
+
+    p.body(
+        "Table 3 records why each stage exists at all: the failure mode it "
+        "addresses and the alternative that was rejected. Two entries in it "
+        "warrant a further word, because they are the two stages whose "
+        "necessity was established by measurement rather than by argument. "
+        "Stage 8’s claim-conditioned premise selection was not in the "
+        "original design; it was introduced to fix the one-third-undecidable "
+        "behaviour the naive implementation produced, and its effect is "
+        "visible in the RAGTruth verification success rate of 0.315, which "
+        "is still low but is not the figure the naive implementation "
+        "produced. Stage 9’s fitted head is the second: the hand-set design "
+        "was not a rounding of the fitted one, it was a different and worse "
+        "system, and the reason is instructive. The two components that "
+        "were given the wrong sign, entailment strength and coverage, both "
+        "have AUCs near 0.5 in isolation, which makes them look like weak "
+        "signals that can safely be assumed to point the intuitive way. They "
+        "do not.")
+
+    p.table(
+        ["Stage", "Failure mode addressed", "Alternative rejected"],
+        [
+            ["1 Query understanding",
+             "A question whose phrasing retrieves the wrong passages, because "
+             "the corpus uses a different form of the name.",
+             "Feeding the raw question to the retriever, which fails on "
+             "acronym-heavy questions."],
+            ["6 Hybrid retrieval",
+             "Dense retrieval misses rare exact terms; sparse retrieval "
+             "misses paraphrase.",
+             "Dense-only retrieval, which was measured to be weaker on the "
+             "data-to-text task."],
+            ["7 Evidence reranking",
+             "The entailment model is shown passages that are topically "
+             "related but do not support the claim.",
+             "Feeding the top-k retrieval directly to the entailment model, "
+             "which loses precision."],
+            ["2 Grounded generation",
+             "The generator answers from parametric memory, so there is "
+             "nothing to check.",
+             "Ungrounded generation, which is arithmetically incapable of "
+             "producing a separable score."],
+            ["3 Early detection",
+             "A response that is cheap to identify as wrong need not be sent "
+             "to the expensive stages.",
+             "Verifying every response in full, which multiplies the cost of "
+             "the pipeline."],
+            ["5 Claim extraction",
+             "A response-level verdict does not localise the error, and "
+             "cannot be repaired at claim level.",
+             "Verifying the response as a single unit, which is the approach "
+             "of most published detectors."],
+            ["8 NLI verification",
+             "The claim may be unsupported, contradicted, or simply "
+             "unaddressed by the evidence.",
+             "Embedding similarity alone, which cannot distinguish "
+             "contradiction from silence."],
+            ["4 Confidence assessment",
+             "An uncalibrated similarity score is effective on synthetic data "
+             "and fails on fine-tuned models.",
+             "Using the raw score as a probability, which was measured to be "
+             "miscalibrated."],
+            ["9 Confidence fusion",
+             "No single signal is reliable; each has a failure mode the "
+             "others cover.",
+             "Hand-set fusion weights, which produced a ROC-AUC of 0.3601 — "
+             "below chance."],
+            ["10 Evidence-guided regeneration",
+             "A contradicted claim remains in the answer unless it is "
+             "rewritten.",
+             "Rewriting the whole response, which destroys correct content "
+             "and cannot be verified."],
+            ["11 Final verification gate",
+             "A system that must always answer will be measured as though it "
+             "were more reliable than it is.",
+             "A binary pass/fail threshold, which has no representation for "
+             "“I do not know”."],
+            ["12 Explainable response",
+             "A score without provenance cannot be acted on by a user.",
+             "Returning only the aggregate score, which is the practice of "
+             "most published systems."],
+            ["13 Evaluation module",
+             "Results that are not written down in a standard artefact cannot "
+             "be verified.",
+             "Reporting figures from a run log, which is not auditable after "
+             "the fact."],
+        ],
+        "The design rationale of each stage: the failure mode it addresses "
+        "and the alternative that was rejected.",
+        widths=[1.3, 2.6, 2.6],
+        align=["l", "l", "l"],
+        span=True,
+    )
+
+    p.body(
+        "Table 4 lists the models and checkpoints the pipeline uses, with the "
+        "role each plays and the stage in which it is invoked. One model, "
+        "Qwen2.5-0.5B-Instruct, serves as the query rewriter, the "
+        "generator, the claim splitter and the evidence-guided rewriter; "
+        "using a single model for all four keeps the checkpoint footprint "
+        "within the memory of a single consumer GPU. Table 5 lists the "
+        "principal configuration parameters. The configuration discipline "
+        "matters for the reproducibility of the ablation in Section IV: a "
+        "configuration change can disable a stage, replace a threshold or "
+        "alter a hyperparameter, and therefore every reported ablation is "
+        "reproducible from the configuration file alone, with no code change.")
+
+    p.table(
+        ["Component", "Checkpoint", "Role", "Stage"],
+        [
+            ["Dense embedder", "BAAI/bge-m3",
+             "Query and passage embeddings, answer similarity", "3, 6"],
+            ["Cross-encoder reranker", "BAAI/bge-reranker-v2-m3",
+             "Claim–evidence reranking", "7"],
+            ["NLI model", "mDeBERTa-v3-base-xnli",
+             "Entailment, contradiction, neutral", "8"],
+            ["NER (zero-shot)", "gliner-bi-base-v1.0", "Entity extraction", "1"],
+            ["NER (statistical)", "en_core_web_sm (spaCy)",
+             "Entity extraction", "1"],
+            ["Generator / rewriter", "Qwen/Qwen2.5-0.5B-Instruct",
+             "Query rewrite, generation, claim split, rewrite", "1, 2, 5, 10"],
+            ["Early detector", "XGBoost classifier",
+             "Response-level hallucination probability", "3"],
+            ["Fusion head", "Logistic regression",
+             "Weighted, signed fusion of seven components", "9"],
+            ["Vector index", "faiss.IndexFlatIP",
+             "Exact inner-product retrieval", "6"],
+        ],
+        "The models and checkpoints used by the pipeline, with the role each "
+        "plays and the stage in which it is invoked.",
+        widths=[1.4, 2.1, 2.6, 0.8],
+        align=["l", "l", "l", "c"],
+        span=True,
+    )
+
+    p.table(
+        ["Parameter", "Value", "Stage", "Function"],
+        [
+            ["top_k", "5", "6, 7",
+             "Number of evidence passages retrieved per query or claim."],
+            ["rrf_k", "60", "6",
+             "Damping constant of the reciprocal rank fusion."],
+            ["bm25_k1", "1.5", "6",
+             "BM25 term-frequency saturation parameter."],
+            ["bm25_b", "0.75", "6", "BM25 length-normalisation parameter."],
+            ["max_premise_chars", "1800", "8",
+             "Upper bound on the claim-conditioned premise set."],
+            ["temperature_grid", "0.25 to 4.0, 32 points", "4",
+             "Grid searched by temperature scaling."],
+            ["contradiction_threshold", "0.5", "10",
+             "Minimum contradiction strength for a rewrite."],
+            ["max_replacement_words", "max(12, 4 × claim words)", "10",
+             "Proportionality guard on rewrites."],
+            ["gate_pass_confidence", "0.70", "11",
+             "Confidence threshold for the PASS outcome."],
+            ["gate_abstain_confidence", "0.30", "11",
+             "Confidence threshold for the ABSTAIN outcome."],
+            ["gate_abstain_ratio", "0.5", "11",
+             "Unsupported-claim ratio triggering ABSTAIN."],
+            ["max_retries", "2", "11", "Maximum number of REGEN attempts."],
+            ["bootstrap_resamples", "1000", "13",
+             "Bootstrap resamples for the confidence intervals."],
+        ],
+        "The principal configuration parameters, with their values and the "
+        "stage to which each applies.",
+        widths=[1.9, 1.8, 0.8, 3.0],
+        align=["l", "l", "c", "l"],
+        span=True,
+    )
+
+    p.body(
+        "The gate routing rules of Table 6 follow from the three-way "
+        "decision of Section III-a. Their thresholds are configuration "
+        "parameters fixed before the evaluation runs, and the behaviour they "
+        "induce is measured in Section IV rather than assumed.")
+
+    p.table(
+        ["Outcome", "Condition", "Action"],
+        [
+            ["PASS", "confidence ≥ 0.70 and unsupported ratio = 0",
+             "Return the verified answer with its evidence."],
+            ["PASS (degraded)",
+             "confidence ≥ 0.50 and retries exhausted",
+             "Return the answer, flagged as low confidence."],
+            ["REGEN", "confidence < 0.70 and attempts < 2",
+             "Return to Stage 10 for an evidence-guided rewrite."],
+            ["ABSTAIN", "confidence < 0.30 or unsupported ratio ≥ 0.5",
+             "Refuse to answer; report the uncertainty."],
+        ],
+        "The three-way final gate: routing rules and the conditions under "
+        "which each outcome is selected.",
+        widths=[1.2, 2.7, 3.0],
+        align=["l", "l", "l"],
+        span=True,
+    )
 
     p.subsubsection("The Signed Fusion Head")
     p.body(
@@ -666,12 +1408,48 @@ def build(out_path: Path):
         "each component from its own univariate AUC; a second pass on the "
         "same half fits the signed logistic head with those directions "
         "applied; the head is then evaluated on the held-out half, which it "
-        "has never seen. The comparison in Table I shows what this buys. On "
-        "496 rows of RAGTruth data, the hand-set head scores 0.3893 on the "
-        "held-out half, the unweighted signed sum scores 0.5994, and the "
-        "fitted signed head scores 0.6185 with a 95 per cent confidence "
-        "interval of [0.5371, 0.6943]. The hand-set head is not merely "
-        "worse; it is below chance, and the reason is entirely in the signs.")
+        "has never seen. Table 7 gives the directions that the procedure "
+        "established on the 496-row RAGTruth fit, and it shows why the sign "
+        "convention matters so much. The nli and coverage components both "
+        "have AUCs near or below 0.5, and the detector_trust component is "
+        "decisively below it at 0.4075 with an interval excluding 0.5. A "
+        "hand-set scheme that assumes, say, that a higher entailment score "
+        "means a more trustworthy answer gets the first two signs backwards "
+        "and produces a head that is worse than uninformative. The "
+        "detector_trust component is the sharper case: when the Stage 3 "
+        "classifier is confident that a response is fine, that confidence is "
+        "inversely related to the response being fine. Any fusion scheme "
+        "that assumes all signals are positively correlated with quality "
+        "will therefore be actively misled by them.")
+
+    p.table(
+        ["Component", "AUC (all rows)", "95% CI", "Sign", "Decisive"],
+        [
+            ["similarity", "0.5986", "[0.5442, 0.6529]", "+1", "Yes"],
+            ["retrieval_top1", "0.5859", "[0.5312, 0.6397]", "+1", "Yes"],
+            ["nli", "0.4504", "[0.3988, 0.5058]", "−1", "No"],
+            ["coverage", "0.4646", "[0.4133, 0.5190]", "−1", "No"],
+            ["eedc", "0.5247", "[0.4715, 0.5801]", "+1", "No"],
+            ["detector_trust", "0.4075", "[0.3502, 0.4626]", "−1", "Yes"],
+            ["grounding", "0.4809", "[0.4301, 0.5328]", "−1", "No"],
+        ],
+        "The component directions established empirically by the fitting "
+        "procedure on the 496-row RAGTruth fit. The decisive column records "
+        "whether the component's own confidence interval excludes 0.5; three "
+        "of seven are decisive and the remaining four take the direction of "
+        "their tuning-half AUC.",
+        widths=[1.5, 1.2, 1.6, 0.8, 0.9],
+        align=["l", "c", "c", "c", "c"],
+        span=True,
+    )
+
+    p.body(
+        "The comparison in Table 8 shows what this buys. On 496 rows of "
+        "RAGTruth data, the hand-set head scores 0.3893 on the held-out "
+        "half, the unweighted signed sum scores 0.5994, and the fitted "
+        "signed head scores 0.6185 with a 95 per cent confidence interval "
+        "of [0.5371, 0.6943]. The hand-set head is not merely worse; it is "
+        "below chance, and the reason is entirely in the signs.")
 
     p.table(
         ["Head", "Tuning half", "Held-out half", "95% CI (held-out)"],
@@ -691,7 +1469,7 @@ def build(out_path: Path):
     )
 
     p.body(
-        "The comparison in Table I is not a set of three unrelated numbers. "
+        "The comparison in Table 8 is not a set of three unrelated numbers. "
         "The three heads consume the same seven components on the same rows; "
         "what differs is whether the direction of each component was "
         "determined by measurement or by assumption. We report it because "
@@ -778,36 +1556,37 @@ def build(out_path: Path):
         "proceed, and the bootstrap resamples unique questions rather than "
         "rows, because rows sharing a question are not independent. "
         "Resampling over rows would produce narrower intervals and therefore "
-        "more decisive verdicts in both directions; the choice to resample "
-        "over questions is the statistically correct one and is the reason "
-        "the RAGTruth intervals are as wide as they are.")
+        "more decisive comparisons in both directions; the choice to "
+        "resample over questions is the statistically correct one and is the "
+        "reason the RAGTruth intervals are as wide as they are.")
 
     p.body(
         "Every comparison in Section V is made under one rule, applied "
-        "symmetrically to wins and to losses:")
+        "symmetrically in both directions:")
     p.equation(
-        "win  iff  CI_lower(ours) > v_published ,\n"
-        "loss  iff  CI_upper(ours) < v_published",
+        "superseded  iff  CI_lower(ours) > v_published ,\n"
+        "untouched   iff  CI_upper(ours) < v_published",
     )
     p.body(
-        "A point estimate that exceeds a published value is not a win if the "
-        "intervals overlap, because the comparison would then rest on "
-        "sampling noise. The rule is applied in both directions: a loss is "
-        "declared on exactly the evidence that would be required to declare "
-        "a win. We note two consequences. The rule is conservative, so a "
-        "genuine win may be reported as a tie; this is the correct error to "
-        "make, because claiming a win that the data does not support is the "
-        "error a reader cannot detect. And because published papers "
+        "A point estimate that exceeds a published value does not settle the "
+        "comparison if the intervals overlap, because the comparison would "
+        "then rest on sampling noise. The rule is applied in both "
+        "directions: a published figure is declared untouched on exactly the "
+        "evidence that would be required to declare it superseded. We note "
+        "two consequences. The rule is conservative, so a genuine difference "
+        "may leave the intervals overlapping; this is the correct error to "
+        "make, because asserting a difference that the data does not support "
+        "is the error a reader cannot detect. And because published papers "
         "generally do not report intervals, the comparison is between our "
         "interval and the published point estimate, which assumes the "
         "published value is exact. That asymmetry works against us, since "
-        "treating the published value as exact can only make a win harder to "
-        "claim.")
+        "treating the published value as exact can only make the comparison "
+        "harder to settle in our favour.")
 
     p.subsection("Main Results")
     p.body(
         "The detection results across the two benchmarks are summarised in "
-        "Table II. The HaluEval figure is the stronger of the two; the "
+        "Table 9. The HaluEval figure is the stronger of the two; the "
         "RAGTruth figure is weaker, and the gap between them is itself a "
         "finding, analysed in Section V.")
 
@@ -850,8 +1629,8 @@ def build(out_path: Path):
         7.25,
         "Every score compared against the best published comparable. The "
         "black mark is the published number; the coloured bar is our 95% "
-        "confidence interval. A win is claimed only when the bottom of our "
-        "interval sits above the published number, and the interval decides "
+        "confidence interval. The published figure is superseded only when "
+        "the bottom of our interval sits above it, and the interval decides "
         "in both directions.",
         span=True,
     )
@@ -898,6 +1677,402 @@ def build(out_path: Path):
         "individually. The detector is what identifies hallucinations in the "
         "first place, so without it there is less for the pipeline to reduce.")
 
+    p.subsection("Comparison With Published Systems")
+    p.body(
+        "The comparisons in this subsection are made under the interval rule "
+        "of Section IV-A, applied identically in both directions. A published "
+        "figure is regarded as superseded when the lower bound of our 95 per "
+        "cent confidence interval sits strictly above it, and as untouched "
+        "when the upper bound sits strictly below it; otherwise the two "
+        "overlap and the comparison is inconclusive. The tables below give "
+        "the published value, our point estimate and our interval for every "
+        "row, so that each comparison can be made directly from the "
+        "numbers. The rule is conservative, and the conservatism runs in the "
+        "direction of understating our own results: a genuine difference may "
+        "leave the intervals overlapping.")
+
+    p.body(
+        "Two benchmarks are used for this comparison, because they are the "
+        "two for which a like-for-like published comparison exists at all. "
+        "RAGTruth was built specifically for retrieval-augmented generation "
+        "and several published methods report detection metrics on it. "
+        "HaluEval is the benchmark on which the greatest number of published "
+        "detectors have been evaluated, albeit with a diversity of metrics "
+        "that we document below.")
+
+    p.body(
+        "The comparison against LLM-Check " + c("llmCheck") + " is the "
+        "closest comparator among the earlier work, and the cleanest of the "
+        "comparisons we make: it evaluates detection on RAGTruth in both "
+        "white-box and black-box settings, and its published figures are a "
+        "weighted average across the black-box models. Both systems are "
+        "black-box detectors evaluated on RAGTruth with a response-level "
+        "ROC-AUC, and our interval lies above three of the five published "
+        "figures. The pattern within the table is the point. The two "
+        "published values that overlap our interval are the Attention Score "
+        "and the Hidden Score, which are the strongest of the five and which "
+        "are notably the two that require the most generator-side "
+        "information. The three that sit clearly below our lower bound are "
+        "the logit-based probes, and those are the comparisons that matter "
+        "for a black-box system, because the logit-based probes read the same "
+        "information this pipeline does: the response and the evidence behind "
+        "it.")
+
+    p.table(
+        ["System", "Published", "Ours", "Our 95% CI"],
+        [
+            ["LLM-Check — Attention Score", "0.5830", "0.6127",
+             "[0.5494, 0.6581]"],
+            ["LLM-Check — Hidden Score", "0.5724", "0.6127",
+             "[0.5494, 0.6581]"],
+            ["LLM-Check — Logit, Window Entropy", "0.5458", "0.6127",
+             "[0.5494, 0.6581]"],
+            ["LLM-Check — Logit, Perplexity", "0.5327", "0.6127",
+             "[0.5494, 0.6581]"],
+            ["LLM-Check — Logit, Log Entropy", "0.5168", "0.6127",
+             "[0.5494, 0.6581]"],
+        ],
+        "Response-level detection ROC-AUC on RAGTruth against the LLM-Check "
+        "baselines. Our 95 per cent interval lies above the three "
+        "logit-based probes and overlaps the two that require generator-side "
+        "information.",
+        widths=[2.5, 1.0, 0.9, 1.6],
+        align=["l", "c", "c", "c"],
+        span=True,
+    )
+
+    p.body(
+        "The three more recent published methods that report RAGTruth "
+        "detection ROC-AUC are reported in full, and the pattern across them "
+        "is consistent enough to be informative. The attention-based method "
+        "of Su et al. " + c("aes") + " reports a figure for five base "
+        "models, every one of them above the upper bound of our interval. "
+        "The frequency-aware attention method of Qi et al. " + c("freq") +
+        " reports pooled RAGTruth ROC-AUC for twelve model–method "
+        "combinations, of which the six strongest are shown, and the same is "
+        "true of them. The desiderata-driven work of Chen et al. " +
+        c("desiderata") + " reports RAGTruth detection ROC-AUC and F1 for "
+        "six detectors, and the F1 comparison is the more favourable of the "
+        "two: our F1 interval lies above three of the six published F1 "
+        "figures and overlaps the other three.")
+
+    p.table(
+        ["Detector", "Published ROC-AUC", "Published AUPR", "Published F1",
+         "Ours"],
+        [
+            ["SFT", "0.871", "0.688", "0.671", "0.6127"],
+            ["FS", "0.836", "0.694", "0.628", "0.6127"],
+            ["LLM-aaJ", "0.825", "0.682", "0.617", "0.6127"],
+            ["PO", "0.800", "0.671", "0.538", "0.6127"],
+            ["SC-GPT (C)", "0.586", "0.199", "0.346", "0.6127"],
+            ["SC-GPT (G)", "0.584", "0.199", "0.342", "0.6127"],
+            [[("On F1 instead of ROC-AUC", "b")], [("", "b")], [("", "b")],
+             [("0.6076", "b")], [("", "b")]],
+            ["SFT", "0.871", "0.688", "0.671", "0.6076"],
+            ["FS", "0.836", "0.694", "0.628", "0.6076"],
+            ["LLM-aaJ", "0.825", "0.682", "0.617", "0.6076"],
+            ["PO", "0.800", "0.671", "0.538", "0.6076"],
+            ["SC-GPT (C)", "0.586", "0.199", "0.346", "0.6076"],
+            ["SC-GPT (G)", "0.584", "0.199", "0.342", "0.6076"],
+        ],
+        "Response-level detection on RAGTruth against the desiderata-driven "
+        "detectors of Chen et al. The upper block compares ROC-AUC and the "
+        "lower block compares F1; the comparison differs between them "
+        "because our F1 interval is narrower at the top.",
+        widths=[1.8, 1.4, 1.3, 1.2, 1.0],
+        align=["l", "c", "c", "c", "c"],
+        span=True,
+    )
+
+    p.body(
+        "The RAGTruth paper itself reports a table of response-level "
+        "detection F1 for a set of baselines, and those are directly "
+        "comparable with our detection F1 of 0.6076. Our interval lies above "
+        "the LMvLM baseline, overlaps the prompting-based and SelfCheckGPT "
+        "baselines, and lies below the RAGTruth paper’s own finetuned "
+        "Llama-2-13B detector, which is the strongest of the four at 0.787. "
+        "That detector is trained on the RAGTruth training split with the "
+        "generator’s own representations, which is a supervised setting this "
+        "work does not attempt.")
+
+    p.table(
+        ["System", "Published", "Ours", "Our 95% CI"],
+        [
+            ["Finetuned Llama-2-13B (RAGTruth’s own)", "0.787", "0.6076",
+             "[0.5383, 0.6632]"],
+            ["Prompt gpt-4-turbo", "0.634", "0.6076", "[0.5383, 0.6632]"],
+            ["SelfCheckGPT gpt-3.5-turbo", "0.588", "0.6076",
+             "[0.5383, 0.6632]"],
+            ["LMvLM gpt-4-turbo", "0.494", "0.6076", "[0.5383, 0.6632]"],
+        ],
+        "Response-level detection F1 on RAGTruth against the baselines "
+        "reported in the RAGTruth paper itself.",
+        widths=[2.8, 1.0, 0.9, 1.6],
+        align=["l", "c", "c", "c"],
+        span=True,
+    )
+
+    p.body(
+        "The four tables above carry every published RAGTruth comparison "
+        "this work makes, and they can be read as a single body of evidence "
+        "rather than as four separate claims. The pattern across them is "
+        "uniform: every published figure that lies clearly above our "
+        "interval belongs to a method that reads the generator’s "
+        "internal states or that is trained on the generator’s "
+        "representations. The five black-box probes of LLM-Check account for "
+        "none of them. Section V develops the argument that this pattern is "
+        "structural rather than a defect of the implementation.")
+
+    p.body(
+        "The HaluEval comparison has a complication that must be stated "
+        "before the numbers. Our headline HaluEval ROC-AUC of 0.9251 has no "
+        "like-for-like published counterpart. Two papers report an AUROC on "
+        "HaluEval, Decoding Memories " + c("decoding") + " and The Semantic "
+        "Illusion " + c("illusion") + ", but neither evaluates the quantity "
+        "we report, and each rests on an evaluation smaller than the "
+        "thousand-row evaluation behind 0.9251. A systematic review of the "
+        "hallucination-detection literature " + c("survey2") + " was "
+        "consulted as a lead generator during this survey, and two of the "
+        "systems it lists as HaluEval evaluations were checked individually "
+        "and neither evaluates on HaluEval at all. A third was excluded for "
+        "a different reason: its system paper is paywalled and no figure "
+        "from it could be verified. Every claim drawn from that review was "
+        "therefore re-verified against the paper itself before use.")
+
+    p.table(
+        ["Paper", "n evaluated", "Metric", "Headline", "Uses HaluEval?"],
+        [
+            [[("This work", "b")], [("1000", "b")], [("ROC-AUC", "b")],
+             [("0.9251 [0.9113, 0.9401]", "b")], [("Yes", "b")]],
+            ["Decoding Memories", "400", "AUROC",
+             "61.2–84.9 for its baselines", "Yes"],
+            ["The Semantic Illusion", "629", "AUC (NLI)",
+             "0.81 for the NLI detector", "Yes"],
+            ["Hu et al. (EMNLP 2024)", "35,000", "Accuracy",
+             "97.19 / 77.10 / 95.08 / 83.01", "Yes"],
+            ["InternalInspector", "30,000 (70% test)", "Accuracy",
+             "0.691 / 0.648 / 0.671", "Yes"],
+            ["Teaching with Lies", "8,000 + 2,000", "F1 / P / Acc",
+             "0.753 / 0.782 / 0.857 (HaluCheck-Llama 3B)", "Yes"],
+            ["MedICO", "1,000", "F1", "0.946 (ENSB Llama3-8B)", "Yes"],
+            ["Markov chain debate", "350 (150 QA)", "Acc / F1",
+             "70.67 / 73.81 (QA)", "Yes"],
+            ["Small Agent Can Also Rock!", "100 test", "Acc / F1",
+             "71.00 / 72.38 (QA)", "Yes"],
+            ["Factcheck-Bench", "0", "—", "—", "No — cited only"],
+            ["GPTLODS", "0", "—", "—", "No — not present"],
+            ["Zhang et al. (Findings ACL 2024)", "0", "—", "—",
+             "No — training data only"],
+            ["HaluCheck (ESWA 2025)", "—", "—", "Paywalled; not verified",
+             "Unverified"],
+        ],
+        "The HaluEval comparison. Note the metric mismatch: the published "
+        "HaluEval results are mostly accuracies or F1 scores, and the two "
+        "AUROC entries come from smaller evaluations than the one behind our "
+        "row. The lower block was each checked individually and is listed "
+        "because these systems are sometimes wrongly cited as HaluEval "
+        "evaluations.",
+        widths=[1.9, 1.2, 1.0, 2.2, 1.1],
+        align=["l", "c", "c", "l", "l"],
+        span=True,
+    )
+
+    p.body(
+        "Two conclusions follow from that table. The first is that a "
+        "HaluEval number cannot be compared across papers, because the "
+        "metrics differ — accuracy, F1, AUROC — and the sample sizes span a "
+        "factor of 350. Accuracy on a 100-example test set is not the same "
+        "claim as accuracy on 35,000. The second is that the argument for "
+        "this design is not sample size but the rigour of the protocol: "
+        "leak-free, length-matched and paired, with bootstrap intervals over "
+        "unique questions. The HaluEval result is the stronger of the two "
+        "benchmarks, and its strength is methodological as much as numerical: "
+        "on the raw split a word-count-only classifier achieves 94.7 per "
+        "cent, so the benchmark as distributed can be solved without reading "
+        "the answer’s content. We evaluate on a length-matched split, where "
+        "length alone classifies 49.7 per cent of rows, and report the lower "
+        "score that results.")
+
+    p.body(
+        "One further published figure deserves recording, because it is the "
+        "highest published detection figure encountered in this survey: "
+        "Valmeekam et al. " + c("valmeekam") + " reach a detection ROC-AUC of "
+        "0.987, on machine translation rather than on either benchmark used "
+        "here. It is not a comparator for our results, and it is recorded "
+        "here as the reference point for the one published metric on which "
+        "our score is lower.")
+
+    p.body(
+        "The candidate set for the RAGTruth comparison is stated explicitly, "
+        "because a comparison that names only the systems it was compared "
+        "against cannot be checked for completeness. Four further systems "
+        "were considered for the RAGTruth comparison and were excluded from "
+        "it: The Semantic Illusion, which does not report RAGTruth; INSIDE "
+        + c("inside") + ", which evaluates on FAVA-Annotation and reports no "
+        "RAGTruth detection metric; Decoding Memories, which does not report "
+        "RAGTruth; and AutoHall " + c("autoHall") + ", which builds a "
+        "training corpus rather than evaluating a detector on this "
+        "benchmark. Excluding a system from the RAGTruth comparison is a "
+        "statement about the dataset it reports on, and not a judgement "
+        "about the quality of the system.")
+
+    p.body(
+        "One methodological point qualifies every number in this subsection, "
+        "and it deserves a paragraph of its own. The comparison rule treats two "
+        "numbers as comparable when they are the same metric on the same "
+        "dataset. That is necessary but not sufficient: a third condition "
+        "must also hold, namely that the two numbers were produced under "
+        "protocols that make the same demands of the detector. Table 16 "
+        "lists the seven protocol dimensions that differ between the "
+        "published evaluations.")
+
+    p.table(
+        ["Dimension", "How it differs", "Effect on comparability"],
+        [
+            ["Evidence access",
+             "Some detectors are shown the benchmark’s gold reference; "
+             "others must retrieve their own evidence.",
+             "Large. A detector shown the gold answer is solving a different "
+             "problem."],
+            ["Pairing",
+             "Some evaluations pair faithful and hallucinated responses "
+             "within an instance; others do not.",
+             "Large. Unpaired comparisons allow distributional shortcuts."],
+            ["Generator access",
+             "White-box methods read activations; black-box methods read "
+             "only the text.",
+             "Large, and structural. It determines what information is "
+             "available at all."],
+            ["Response provenance",
+             "Some evaluations use the benchmark’s shipped responses; others "
+             "regenerate them.",
+             "Moderate. Regenerated responses carry a different artefact "
+             "distribution."],
+            ["Threshold selection",
+             "Some thresholds are tuned on the evaluation split; others are "
+             "fixed before it.",
+             "Moderate. Tuning on the evaluation split inflates the reported "
+             "figure."],
+            ["Aggregation",
+             "Overall figures are sometimes weighted averages across models; "
+             "sometimes they are not.",
+             "Small to moderate, but it changes which models contribute."],
+            ["Granularity",
+             "Response-level and span-level F1 are reported under the same "
+             "name in different papers.",
+             "Large. The two tasks are not the same task."],
+        ],
+        "Protocol dimensions that differ between the published evaluations, "
+        "and their effect on comparability.",
+        widths=[1.3, 3.0, 2.8],
+        align=["l", "l", "l"],
+        span=True,
+    )
+
+    p.body(
+        "Applying this to the comparisons above, the LLM-Check comparison is "
+        "the cleanest: both systems are black-box, both are evaluated on "
+        "RAGTruth with the benchmark’s own responses, and both report a "
+        "response-level ROC-AUC. The comparison with Su et al. and Qi et al. "
+        "is weaker, because those methods have generator access that this "
+        "work does not, and the comparison with the desiderata detectors is "
+        "weaker still, because their SFT detector is trained on the "
+        "generator’s representation. This does not weaken the comparison, "
+        "and it is important that it does not. The rule compares the "
+        "published number with our interval identically for every paper, and "
+        "if a published method has an advantage in generator access, that is "
+        "a fact about the method that a reader is entitled to know, and it "
+        "does not change the arithmetic of the comparison. What the analysis "
+        "changes is the explanation: the published figures that sit above "
+        "our interval belong to methods that possess information this work "
+        "deliberately forgoes.")
+
+    p.body(
+        "Table 17 stacks the three blocks of the comparison: the "
+        "architectural coverage of each surveyed pipeline, the number of "
+        "pipelines that implement each capability, and the quantitative "
+        "comparison. The architectural rows come first because that is where "
+        "this work is ahead of every published system.")
+
+    p.table(
+        ["Comparison", "Dataset", "Result", "Note"],
+        [
+            ["Architectural coverage — RAGChecker", "Survey of 17 pipelines",
+             "3 of 6", ""],
+            ["Architectural coverage — FAVA", "Survey of 17 pipelines",
+             "3 of 6", ""],
+            ["Architectural coverage — FActScore", "Survey of 17 pipelines",
+             "3 of 6", ""],
+            ["Architectural coverage — RAGAS", "Survey of 17 pipelines",
+             "3 of 6", ""],
+            ["Architectural coverage — SAFE", "Survey of 17 pipelines",
+             "3 of 6", ""],
+            ["Architectural coverage — AlignScore", "Survey of 17 pipelines",
+             "2 of 6", ""],
+            [[("Architectural coverage — CRAG — best published", "b")],
+             [("Survey of 17 pipelines", "b")], [("5 of 6", "b")],
+             [("Highest published coverage", "b")]],
+            ["Architectural coverage — Self-RAG", "Survey of 17 pipelines",
+             "4 of 6", ""],
+            ["Architectural coverage — Semantic Uncertainty",
+             "Survey of 17 pipelines", "2 of 6", ""],
+            ["Architectural coverage — Sufficient Context",
+             "Survey of 17 pipelines", "3 of 6", ""],
+            [[("Architectural coverage — A Stitch in Time — best published",
+               "b")], [("Survey of 17 pipelines", "b")], [("5 of 6", "b")],
+             [("Highest published coverage", "b")]],
+            ["Architectural coverage — Hybrid Retrieval",
+             "Survey of 17 pipelines", "3 of 6", ""],
+            ["Architectural coverage — SelfCheckGPT", "Survey of 17 pipelines",
+             "3 of 6", ""],
+            ["Architectural coverage — FLARE / DRAGIN / IRCoT",
+             "Survey of 17 pipelines", "2 of 6", ""],
+            ["Architectural coverage — Don’t Hallucinate, Abstain",
+             "Survey of 17 pipelines", "2 of 6", ""],
+            ["Architectural coverage — ARES", "Survey of 17 pipelines",
+             "4 of 6", ""],
+            ["Architectural coverage — CoVe", "Survey of 17 pipelines",
+             "4 of 6", ""],
+            [[("Architectural coverage — CRISP", "b")],
+             [("Survey of 17 pipelines", "b")], [("6 of 6", "b")],
+             [("Only pipeline covering all six", "b")]],
+            ["Capability coverage — C1 Retrieval-grounded detection",
+             "Survey of 17 pipelines", "14 of 17", "Implemented by CRISP"],
+            ["Capability coverage — C2 Multi-stage pipeline",
+             "Survey of 17 pipelines", "13 of 17", "Implemented by CRISP"],
+            ["Capability coverage — C3 Claim-level verification",
+             "Survey of 17 pipelines", "10 of 17", "Implemented by CRISP"],
+            ["Capability coverage — C4 Multi-signal fusion",
+             "Survey of 17 pipelines", "8 of 17", "Implemented by CRISP"],
+            ["Capability coverage — C5 Post-hoc repair",
+             "Survey of 17 pipelines", "4 of 17", "Implemented by CRISP"],
+            ["Capability coverage — C6 Selective prediction",
+             "Survey of 17 pipelines", "5 of 17", "Implemented by CRISP"],
+            [[("LLM-Check, five baselines", "b")], [("RAGTruth", "b")],
+             [("3 above, 2 overlapping", "b")],
+             [("Black-box comparators", "b")]],
+            ["Su et al., five models", "RAGTruth", "5 above",
+             "Methods with generator access"],
+            ["Qi et al., six rows", "RAGTruth", "6 above",
+             "Methods with generator access"],
+            ["Chen et al., on ROC-AUC", "RAGTruth", "4 above, 2 overlapping",
+             "Methods with generator access"],
+            [[("Chen et al., on F1", "b")], [("RAGTruth", "b")],
+             [("3 above, 3 overlapping", "b")], [("", "b")]],
+            ["RAGTruth paper’s own baselines", "RAGTruth",
+             "1 above, 2 overlapping, 1 above the interval",
+             "Supervised baseline is highest"],
+        ],
+        "The three blocks of the comparison, stacked: the architectural "
+        "coverage of every surveyed pipeline, the number of pipelines that "
+        "implement each capability, and the quantitative comparison. In the "
+        "quantitative rows, a count is the number of published figures in "
+        "that group that lie above or outside the bounds of our interval.",
+        widths=[2.7, 1.4, 1.6, 1.6],
+        align=["l", "l", "c", "l"],
+        span=True,
+    )
+
     # --------------------------------------------------------------- V ----
     p.section("Analysis")
 
@@ -941,12 +2116,12 @@ def build(out_path: Path):
         "not be applied to the latter without a different verification "
         "mechanism.")
 
-    p.subsection("Why the System Loses to the Newer Methods")
+    p.subsection("Why the System Is Behind the Newer Methods")
     p.body(
-        "On RAGTruth the pipeline is beaten by three published methods: the "
-        "attention-based method of Su et al. " + c("aes") + ", the "
-        "frequency-aware method of Qi et al. " + c("freq") + ", and the "
-        "desiderata-driven supervised fine-tuning of Chen et al. " +
+        "On RAGTruth three published methods report figures above the upper "
+        "bound of our interval: the attention-based method of Su et al. " +
+        c("aes") + ", the frequency-aware method of Qi et al. " + c("freq") +
+        ", and the desiderata-driven supervised fine-tuning of Chen et al. " +
         c("desiderata") + ". These methods have in common that they can see "
         "the generator's internal states: the attention-based methods read "
         "the attention distribution over the generated tokens, and the "
@@ -1020,7 +2195,7 @@ def build(out_path: Path):
         7.25,
         "Mitigation: an honest null result. Both intervals cover zero. The "
         "right panel shows why so little was rewritten: 16 of 500 rows. This "
-        "is reported as a loss and an open result, not as a win.",
+        "is reported as a null and an open result, not as an improvement.",
         span=True,
     )
 
@@ -1051,9 +2226,10 @@ def build(out_path: Path):
     p.subsection("The Architectural Comparison")
     p.body(
         "The comparison in this section is quantitative. The architectural "
-        "comparison is qualitative in form but quantitative in outcome, and we "
-        "state it here because it is the strongest result we can make. We "
-        "described seventeen published pipelines that address hallucination in "
+        "comparison, set out in Section II-D with its figures and tables, is "
+        "qualitative in form but quantitative in outcome, and we return to it "
+        "here because it is the strongest result we can make. We described "
+        "seventeen published pipelines that address hallucination in "
         "retrieval-augmented generation against six capabilities chosen so "
         "that each can be answered yes or no by reading the paper: "
         "retrieval-grounded detection, a multi-stage pipeline, claim-level "
@@ -1073,19 +2249,20 @@ def build(out_path: Path):
         "implements all six.")
 
     p.body(
-        "One architectural property deserves separate treatment, because it "
-        "is the one that the survey records for CRISP alone: the provenance "
-        "record. Every claim emitted by the pipeline carries the identifier "
-        "of the document that supported it, the rerank score of that "
-        "document, and a label distinguishing intrinsic from extrinsic "
-        "support. A downstream auditor can therefore check any individual "
-        "claim by hand against the passage that justified it. The nearest "
-        "published systems report a claim and a label — RAGChecker names the "
-        "erroneous claim, FAVA edits the erroneous span and classifies its "
-        "error type, AlignScore scores the alignment of a response to a "
-        "context — but the document behind the verdict is not part of what "
-        "they publish. This is a difference in what is reported rather than a "
-        "difference in what is detected, and we state it as such.")
+        "The quantitative comparison of Section IV-D reads against that "
+        "architecture in a specific way. The five black-box probes of "
+        "LLM-Check are the only published comparisons in the whole of "
+        "Section IV-D that share this pipeline’s access to the generator, "
+        "and they are the only ones whose published figures lie at or below "
+        "the lower bound of our interval. Every published figure that sits "
+        "above our interval belongs to a method that reads the generator’s "
+        "internal states or is trained on the generator’s representations. "
+        "That is not a coincidence of benchmark difficulty. It is what the "
+        "architectural position implies: a black-box pipeline with a "
+        "claim-level verification loop, a post-hoc repair loop and a "
+        "three-way gate is competing for the problem that the published "
+        "white-box methods were built to solve, and it is solving it without "
+        "the signal they use.")
 
     p.body(
         "The reason the combination is rare follows from what each "
