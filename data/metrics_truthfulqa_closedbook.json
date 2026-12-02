@@ -1,5 +1,5 @@
 {
-  "dataset": "truthfulqa",
+  "dataset": "truthfulqa_eval_1000",
   "n_queries": 1000,
   "detector_fingerprint": "7ce46fdfe941800f",
   "per_query": [
@@ -36018,7 +36018,7 @@
     "verification_success_rate": 1.0,
     "end_to_end_accuracy": 0.008,
     "n_queries": 1000,
-    "dataset": "truthfulqa",
+    "dataset": "truthfulqa_eval_1000",
     "detection_accuracy_ci95": [
       0.537,
       0.569

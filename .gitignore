@@ -44,9 +44,35 @@ scratchpad/
 Book/_new_book.docx
 Book/*.docx.bak
 CRISP_Thesis_Book.docx
+Book/_resaved.docx
+Book/CRISP_test.1.docx
+
+# Duplicate copies of a document that already exists elsewhere in the
+# tree, produced by exporting or saving under a second name. The
+# canonical build of each artefact is the one under Book/, Paper/ or the
+# repository root.
+Paper/CRISP.docx
+
+# The university-supplied blank project-book template. It is downloaded
+# from the department, not authored here, and it is not needed to build
+# or verify anything in this repository.
+BSc Project book format CSE DIU Latest.docx
+
+# Intermediate page images and PDF page dumps left behind by the book
+# and paper export steps.
+Book/_p*.pdf
+Book/_rng_*.pdf
+Book/_t2.pdf
 
 # The static site bundle for deployment. It is generated, not authored:
 # `python -m scripts.build_static_site --out vercel_site` rebuilds it from
 # the templates and the committed evaluation artefacts, so committing it
 # would only risk the copy drifting from its source.
 vercel_site/
+
+# A duplicate of 1.drawio.png left by the browser's download naming.
+data/graphs/1.drawio (1).png
+
+# PowerPoint owner-lock files. Like the Word ones above, they name the
+# local account and are never meant to leave the machine.
+~$*.pptx

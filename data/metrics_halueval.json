@@ -1,5 +1,5 @@
 {
-  "dataset": "halueval",
+  "dataset": "halueval_eval_1000_matched",
   "n_queries": 1000,
   "detector_fingerprint": "7ce46fdfe941800f",
   "per_query": [
@@ -36018,7 +36018,7 @@
     "verification_success_rate": 0.701,
     "end_to_end_accuracy": 0.424,
     "n_queries": 1000,
-    "dataset": "halueval",
+    "dataset": "halueval_eval_1000_matched",
     "detection_accuracy_ci95": [
       0.808975,
       0.851
