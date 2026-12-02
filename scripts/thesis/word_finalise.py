@@ -45,7 +45,15 @@ def _retry(fn, what: str, attempts: int = 40, wait: float = 0.75):
 
 
 def _update_fields(doc) -> None:
-    """Update every field in every story of the document."""
+    """Update every field in every story of the document.
+
+    ``doc.Content.Fields`` is updated explicitly as well.  Walking
+    ``StoryRanges`` does not always reach the main text story — when it
+    does not, the ``PAGEREF`` fields in a hand-built table of contents keep
+    the stale results they were written with, and every entry shows the
+    page number of the first one.
+    """
+    _retry(lambda: doc.Content.Fields.Update(), "body field update")
     for story in doc.StoryRanges:
         rng = story
         while rng is not None:
