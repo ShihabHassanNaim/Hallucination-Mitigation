@@ -103,13 +103,20 @@ def _evaluate(pipe: Pipeline, rows: list[dict]) -> dict:
             retrieved_texts = [e.get("text", "") for e in d["evidence"]]
             gt = 0 if _match_gold(retrieved_texts, gold_texts) else 1
 
-        # Detector score: prefer the XGBoost probability from step 3.
-        xgb = None
-        for t in res.step_traces:
-            if t.name == "early_detection":
-                xgb = (t.payload or {}).get("hallucination_probability")
-                break
-        score = float(xgb) if xgb is not None else 1.0 - d.get("confidence", 0.5)
+        # Detector score: the pipeline's own fused risk (step 9), i.e.
+        # 1 - confidence.
+        #
+        # The ablation used to score on step 3's XGBoost probability, which
+        # is wrong for this study: that classifier reads four features
+        # (cosine, claim_count, overlap, answer_length) that depend only on
+        # the embedder, the query and the answer. Step 3 runs *before* claim
+        # extraction, so its claim_count is always 1 and disabling any other
+        # stage could not move its score at all — six of the seven arms
+        # returned byte-identical rows to the full pipeline and measured
+        # nothing. The fused risk is the signal that every ablated stage
+        # actually feeds: the EEDC entropy, the NLI verdicts, the retrieval
+        # score and the lexical grounding all reach it.
+        score = 1.0 - float(d.get("confidence", 0.5))
 
         truths.append(gt)
         scores.append(score)
